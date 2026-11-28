@@ -15,6 +15,14 @@ const CHECKPOINTS = [
   { distance: 50000, vehicle: 'juggernaut', label: 'JUGGERNAUT', size: [150, 75], trailer: 'trailer_massive' },
 ];
 
+// Starting vehicle (before any upgrades)
+const STARTING_VEHICLE = {
+  vehicle: 'pickup',
+  label: 'PICKUP TRUCK',
+  size: [65, 35],
+  trailer: null
+};
+
 // Daily challenge seed (based on date)
 function getDailySeed() {
   const d = new Date();
@@ -74,9 +82,9 @@ export default class GameScene extends Phaser.Scene {
     this.carTypes = ['car_red', 'car_blue', 'car_green', 'car_yellow', 'car_white', 'motorcycle', 'pickup', 'bus', 'sports_low', 'ambulance', 'firetruck', 'tanker'];
     
     // Vehicle upgrade system - checkpoint-based
-    this.currentVehicleTier = 0;
+    this.currentVehicleTier = -1; // -1 means starting vehicle (pickup)
     this.checkpoints = CHECKPOINTS;
-    this.nextCheckpoint = this.checkpoints[this.currentVehicleTier];
+    this.nextCheckpoint = this.checkpoints[0]; // First upgrade is at index 0
     this.vehicleUpgradePending = false;
     
     // Boss chase behavior
@@ -170,27 +178,30 @@ export default class GameScene extends Phaser.Scene {
   }
 
   createPlayer() {
-    this.player = this.physics.add.sprite(LANES[2], 340, 'truck');
-    this.player.setDisplaySize(92, 46);
+    // Start with pickup truck (no trailer)
+    const startVehicle = STARTING_VEHICLE;
+    this.player = this.physics.add.sprite(LANES[2], 340, startVehicle.vehicle);
+    this.player.setDisplaySize(...startVehicle.size);
     this.player.setAngle(-90);
     this.player.setDepth(10);
-    // Physics body for collision - cover full truck length, cab at front (top at -90 deg)
-    // Visual: 92 tall x 46 wide at -90 deg. Body should cover cab area at top.
-    // Visual top = player.y - 46 = 294, Visual bottom = player.y + 46 = 386
-    // Body height 92 (full visual height), offset -46 puts top at 294 (visual top/cab)
-    this.player.body.setSize(46, 92);  // width=visual width, height=full visual height
-    this.player.body.setOffset(0, -46);  // shift body up to match visual top (cab)
+    // Physics body for collision - pickup is smaller
+    // Visual: 65 tall x 35 wide at -90 deg. Body should cover full visual height.
+    // Visual top = player.y - 32.5 = 307.5, Visual bottom = player.y + 32.5 = 372.5
+    // Body height 65 (full visual height), offset -32.5 puts top at 307.5 (visual top/cab)
+    this.player.body.setSize(35, 65);  // width=visual width, height=full visual height
+    this.player.body.setOffset(0, -32.5);  // shift body up to match visual top (cab)
     this.player.setCollideWorldBounds(true);
 
-    this.trailer = this.add.image(this.player.x, this.player.y + 62, 'trailer');
+    this.trailer = this.add.image(this.player.x, this.player.y + 50, 'trailer');
     this.trailer.setDisplaySize(78, 40);
     this.trailer.setAngle(-90);
     this.trailer.setDepth(9);
+    this.trailer.setVisible(false); // No trailer for pickup
     
     // Collision bounds for player + trailer (used for precise collision)
     // Player bounds: match physics body for accurate collision
-    this.playerBounds = { width: 46, height: 92 };
-    this.trailerBounds = { width: 62, height: 32 };
+    this.playerBounds = { width: 35, height: 65 };
+    this.trailerBounds = { width: 0, height: 0 };
 
     // Enhanced exhaust with multiple layers - MORE VISIBLE
     this.exhaust = this.add.particles(0, 0, 'smoke_particle', {
@@ -1353,6 +1364,7 @@ export default class GameScene extends Phaser.Scene {
     // All vehicles face up (-90 deg), so cab is at top (smaller Y)
     // Use full visual height for body, offset by -visualHeight/2 to align top with visual top
     const bodyConfigs = {
+      'pickup': { width: 35, height: 65, offsetX: 0, offsetY: -32.5 },
       'truck': { width: 46, height: 92, offsetX: 0, offsetY: -46 },
       'big_rig': { width: 55, height: 110, offsetX: 0, offsetY: -55 },
       'road_train': { width: 65, height: 130, offsetX: 0, offsetY: -65 },
@@ -1372,27 +1384,34 @@ export default class GameScene extends Phaser.Scene {
       height: bodyCfg.height 
     };
     
-    // Update trailer
-    this.trailer.setTexture(checkpoint.trailer);
-    const trailerSizes = {
-      'trailer': [78, 40],
-      'trailer_large': [95, 48],
-      'trailer_roadtrain': [115, 55],
-      'trailer_massive': [135, 65],
-    };
-    const [tw, th] = trailerSizes[checkpoint.trailer] || [78, 40];
-    this.trailer.setDisplaySize(tw, th);
-    
-    // Update trailer collision bounds
-    this.trailerBounds = { 
-      width: tw * 0.8, 
-      height: th * 0.8 
-    };
-    
-    // Update exhaust position based on new trailer size
-    this.exhaust.setPosition(this.trailer.x, this.trailer.y + th * 0.35);
-    this.exhaust2.setPosition(this.trailer.x, this.trailer.y + th * 0.45);
-    this.flames.setPosition(this.trailer.x, this.trailer.y + th * 0.3);
+    // Update trailer - handle null trailer for pickup
+    if (checkpoint.trailer) {
+      this.trailer.setTexture(checkpoint.trailer);
+      const trailerSizes = {
+        'trailer': [78, 40],
+        'trailer_large': [95, 48],
+        'trailer_roadtrain': [115, 55],
+        'trailer_massive': [135, 65],
+      };
+      const [tw, th] = trailerSizes[checkpoint.trailer] || [78, 40];
+      this.trailer.setDisplaySize(tw, th);
+      this.trailer.setVisible(true);
+      
+      // Update trailer collision bounds
+      this.trailerBounds = { 
+        width: tw * 0.8, 
+        height: th * 0.8 
+      };
+      
+      // Update exhaust position based on new trailer size
+      this.exhaust.setPosition(this.trailer.x, this.trailer.y + th * 0.35);
+      this.exhaust2.setPosition(this.trailer.x, this.trailer.y + th * 0.45);
+      this.flames.setPosition(this.trailer.x, this.trailer.y + th * 0.3);
+    } else {
+      // No trailer for pickup
+      this.trailer.setVisible(false);
+      this.trailerBounds = { width: 0, height: 0 };
+    }
     
     // Update headlights position - at cab front (top of sprite at -90 deg)
     const headlightYOffset = this.player.body.offset.y + this.player.body.height / 2;
