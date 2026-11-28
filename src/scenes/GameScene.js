@@ -648,8 +648,10 @@ export default class GameScene extends Phaser.Scene {
       boss.y += boss.vy * dt;
       boss.x = Phaser.Math.Linear(boss.x, this.player.x, 0.02); // Drift slightly toward player x
       
-      // Sync physics body
-      if (boss.body) boss.body.updateFromGameObject();
+      // Disable collision with other objects during retreat - allow boss to pass through
+      if (boss.body) {
+        boss.body.enable = false; // Disable physics body entirely
+      }
       
       // Check if boss left screen
       if (boss.y > this.cameras.main.height + 100) {
@@ -736,8 +738,9 @@ export default class GameScene extends Phaser.Scene {
           boss.y += boss.vy * dt * bossSpeed;
           // Stop much further back - boss should never overlap player
           // Player is typically around Y=340, so boss should stop at Y=220
+          // BUT don't clamp when in chase mode - allow boss to follow player
           const stopY = isFirstBoss ? 220 : 120;
-          if (boss.y > stopY) {
+          if (!this.bossChaseMode && boss.y > stopY) {
             boss.y = stopY; // Clamp position
             boss.vy = 0; // STOP completely
           }
@@ -803,7 +806,8 @@ export default class GameScene extends Phaser.Scene {
           boss.x += boss.side * (isFirstBoss ? 25 : 100) * dt;
           if (boss.x > ROAD_RIGHT - 40 || boss.x < ROAD_LEFT + 40) boss.side *= -1;
           // Keep boss further back in phase 2 too - clamp position
-          if (isFirstBoss && boss.y > 200) {
+          // BUT don't clamp when in chase mode - allow boss to follow player
+          if (!this.bossChaseMode && isFirstBoss && boss.y > 200) {
             boss.y = 200; // Clamp position
             boss.vy = 0; // Stop moving down
           }
@@ -938,20 +942,9 @@ export default class GameScene extends Phaser.Scene {
     // Boss may have been defeated above
     if (!this.boss || !this.boss.active) return;
     
-    // Boss leaves after max attacks
-    if (this.bossAttackCount >= this.bossMaxAttacks) {
-      if (!this.bossRetreating) {
-        this.bossRetreating = true;
-        this.flashBanner('BOSS RETREATING!');
-        this.game.audioManager?.play('siren');
-      }
-      this.boss.vy = 200; // Speed away
-      this.boss.y += this.boss.vy * dt;
-      if (this.boss.y > H + 100) {
-        this.cleanupBoss();
-        return;
-      }
-    } else if (!this.bossChaseMode && this.boss.y > H + 100) {
+    // Boss leaves after max attacks - handled by RETREAT MODE block at start of function
+    // Just check for cleanup if boss somehow left screen without retreating
+    if (!this.bossChaseMode && this.boss.y > H + 100) {
       // Boss left the screen
       this.cleanupBoss();
       return;
