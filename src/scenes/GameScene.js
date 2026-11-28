@@ -971,6 +971,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.bossAttackText) { try { this.bossAttackText.destroy(); } catch (_) {} }
     this.boss = null;
     this.bossActive = false;
+    this.bossQueued = false; // Allow next boss to spawn
     this.bossChaseMode = false;
     this.bossRetreating = false;
   }
@@ -1008,6 +1009,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.bossAttackText) { try { this.bossAttackText.destroy(); } catch (_) {} }
     this.boss = null;
     this.bossActive = false;
+    this.bossQueued = false; // Allow next boss to spawn
     this.bossChaseMode = false;
     this.bossRetreating = false;
     this.combo = 1;
