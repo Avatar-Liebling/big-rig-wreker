@@ -642,6 +642,8 @@ export default class GameScene extends Phaser.Scene {
     // Safety: if boss was removed from entities, stop processing
     if (!this.entities.includes(boss)) return;
     
+    console.error('[updateBoss] ENTRY: bossAttackCount=', this.bossAttackCount, 'bossMaxAttacks=', this.bossMaxAttacks, 'bossRetreating=', this.bossRetreating, 'bossY=', boss.y);
+    
     // RETREAT MODE: Boss leaves after max attacks - skip all attack logic
     if (this.bossRetreating) {
       boss.vy = 200; // Speed away downward
@@ -754,6 +756,7 @@ export default class GameScene extends Phaser.Scene {
         
         // Ram attack - MUCH LESS FREQUENT on first boss
         const attackInterval = isFirstBoss ? 3.0 : Math.max(2.5, 4 - this.level * 0.15); // TEST: 3s for first boss
+        console.error('[updateBoss] PHASE 1: attackTimer=', boss.attackTimer, 'attackInterval=', attackInterval, 'attackCooldown=', boss.attackCooldown, 'attacking=', boss.attacking);
         if (boss.attackTimer > attackInterval && boss.attackCooldown <= 0) {
           boss.attackTimer = 0;
           boss.attackCooldown = isFirstBoss ? 2 : 3; // TEST: shorter cooldown
@@ -942,8 +945,11 @@ export default class GameScene extends Phaser.Scene {
     // Boss may have been defeated above
     if (!this.boss || !this.boss.active) return;
     
+    console.error('[updateBoss] retreat check: bossAttackCount=', this.bossAttackCount, 'bossMaxAttacks=', this.bossMaxAttacks, 'bossRetreating=', this.bossRetreating);
+    
     // Boss leaves after max attacks - trigger retreat mode
     if (this.bossAttackCount >= this.bossMaxAttacks) {
+      console.error('[updateBoss] RETREAT TRIGGERED!');
       if (!this.bossRetreating) {
         this.bossRetreating = true;
         this.flashBanner('BOSS RETREATING!');
