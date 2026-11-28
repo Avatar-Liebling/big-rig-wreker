@@ -942,9 +942,24 @@ export default class GameScene extends Phaser.Scene {
     // Boss may have been defeated above
     if (!this.boss || !this.boss.active) return;
     
-    // Boss leaves after max attacks - handled by RETREAT MODE block at start of function
-    // Just check for cleanup if boss somehow left screen without retreating
-    if (!this.bossChaseMode && this.boss.y > H + 100) {
+    // Boss leaves after max attacks - trigger retreat mode
+    if (this.bossAttackCount >= this.bossMaxAttacks) {
+      if (!this.bossRetreating) {
+        this.bossRetreating = true;
+        this.flashBanner('BOSS RETREATING!');
+        this.game.audioManager?.play('siren');
+      }
+      // Disable collision with other objects during retreat - allow boss to pass through
+      if (this.boss.body) {
+        this.boss.body.enable = false;
+      }
+      this.boss.vy = 200; // Speed away
+      this.boss.y += this.boss.vy * dt;
+      if (this.boss.y > H + 100) {
+        this.cleanupBoss();
+        return;
+      }
+    } else if (!this.bossChaseMode && this.boss.y > H + 100) {
       // Boss left the screen
       this.cleanupBoss();
       return;
