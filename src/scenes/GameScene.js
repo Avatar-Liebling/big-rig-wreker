@@ -642,8 +642,6 @@ export default class GameScene extends Phaser.Scene {
     // Safety: if boss was removed from entities, stop processing
     if (!this.entities.includes(boss)) return;
     
-    console.error('[updateBoss] ENTRY: bossAttackCount=', this.bossAttackCount, 'bossMaxAttacks=', this.bossMaxAttacks, 'bossRetreating=', this.bossRetreating, 'bossY=', boss.y);
-    
     // RETREAT MODE: Boss leaves after max attacks - skip all attack logic
     if (this.bossRetreating) {
       boss.vy = 200; // Speed away downward
@@ -741,8 +739,10 @@ export default class GameScene extends Phaser.Scene {
           // Stop much further back - boss should never overlap player
           // Player is typically around Y=340, so boss should stop at Y=220
           // BUT don't clamp when in chase mode - allow boss to follow player
+          // ALSO don't clamp if boss just completed a ram attack (boss is below stopY from ram)
           const stopY = isFirstBoss ? 220 : 120;
-          if (!this.bossChaseMode && boss.y > stopY) {
+          // Only clamp if boss is above stopY - don't pull boss back up after ram attack
+          if (!this.bossChaseMode && boss.y > stopY && boss.y <= stopY + 50) {
             boss.y = stopY; // Clamp position
             boss.vy = 0; // STOP completely
           }
@@ -756,7 +756,6 @@ export default class GameScene extends Phaser.Scene {
         
         // Ram attack - MUCH LESS FREQUENT on first boss
         const attackInterval = isFirstBoss ? 3.0 : Math.max(2.5, 4 - this.level * 0.15); // TEST: 3s for first boss
-        console.error('[updateBoss] PHASE 1: attackTimer=', boss.attackTimer, 'attackInterval=', attackInterval, 'attackCooldown=', boss.attackCooldown, 'attacking=', boss.attacking);
         if (boss.attackTimer > attackInterval && boss.attackCooldown <= 0) {
           boss.attackTimer = 0;
           boss.attackCooldown = isFirstBoss ? 2 : 3; // TEST: shorter cooldown
@@ -945,12 +944,10 @@ export default class GameScene extends Phaser.Scene {
     // Boss may have been defeated above
     if (!this.boss || !this.boss.active) return;
     
-    console.error('[updateBoss] retreat check: bossAttackCount=', this.bossAttackCount, 'bossMaxAttacks=', this.bossMaxAttacks, 'bossRetreating=', this.bossRetreating);
-    
     // Boss leaves after max attacks - trigger retreat mode
     if (this.bossAttackCount >= this.bossMaxAttacks) {
-      console.error('[updateBoss] RETREAT TRIGGERED!');
       if (!this.bossRetreating) {
+        console.error('[RETREAT] TRIGGERED: bossAttackCount=', this.bossAttackCount, 'bossMaxAttacks=', this.bossMaxAttacks, 'bossY=', this.boss.y);
         this.bossRetreating = true;
         this.flashBanner('BOSS RETREATING!');
         this.game.audioManager?.play('siren');
@@ -970,6 +967,9 @@ export default class GameScene extends Phaser.Scene {
       this.cleanupBoss();
       return;
     }
+    
+    // PHASE 1 clamp - handled in phase 1 section above
+    // (Removed duplicate clamp - see lines 742-747)
   }
   
   cleanupBoss() {
