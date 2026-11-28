@@ -741,8 +741,8 @@ export default class GameScene extends Phaser.Scene {
           // BUT don't clamp when in chase mode - allow boss to follow player
           // ALSO don't clamp if boss just completed a ram attack (boss is below stopY from ram)
           const stopY = isFirstBoss ? 220 : 120;
-          // Only clamp if boss is above stopY - don't pull boss back up after ram attack
-          if (!this.bossChaseMode && boss.y > stopY && boss.y <= stopY + 50) {
+          // Only clamp if boss is at or above stopY - don't pull boss back up after ram attack
+          if (!this.bossChaseMode && boss.y <= stopY + 10 && boss.y > stopY) {
             boss.y = stopY; // Clamp position
             boss.vy = 0; // STOP completely
           }
@@ -809,7 +809,8 @@ export default class GameScene extends Phaser.Scene {
           if (boss.x > ROAD_RIGHT - 40 || boss.x < ROAD_LEFT + 40) boss.side *= -1;
           // Keep boss further back in phase 2 too - clamp position
           // BUT don't clamp when in chase mode - allow boss to follow player
-          if (!this.bossChaseMode && isFirstBoss && boss.y > 200) {
+          // ALSO don't clamp if boss just completed a ram attack (boss is below stopY from ram)
+          if (!this.bossChaseMode && isFirstBoss && boss.y > 200 && boss.y <= 210) {
             boss.y = 200; // Clamp position
             boss.vy = 0; // Stop moving down
           }
@@ -947,7 +948,6 @@ export default class GameScene extends Phaser.Scene {
     // Boss leaves after max attacks - trigger retreat mode
     if (this.bossAttackCount >= this.bossMaxAttacks) {
       if (!this.bossRetreating) {
-        console.error('[RETREAT] TRIGGERED: bossAttackCount=', this.bossAttackCount, 'bossMaxAttacks=', this.bossMaxAttacks, 'bossY=', this.boss.y);
         this.bossRetreating = true;
         this.flashBanner('BOSS RETREATING!');
         this.game.audioManager?.play('siren');
