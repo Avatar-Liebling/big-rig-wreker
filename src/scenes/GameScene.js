@@ -142,7 +142,8 @@ export default class GameScene extends Phaser.Scene {
       this.trees.push(tree, tree2);
     }
 
-    this.road = this.add.rectangle(W / 2, H / 2, ROAD_W, H + 40, 0x2a2e34).setDepth(1);
+    // Textured asphalt (seamless 400x600 tile; lane dashes drawn below)
+    this.road = this.add.tileSprite(W / 2, H / 2, ROAD_W, H + 40, 'road_game').setDepth(1);
     this.shoulderL = this.add.rectangle(ROAD_LEFT - 18, H / 2, 28, H + 40, 0x3a3f46).setDepth(1);
     this.shoulderR = this.add.rectangle(ROAD_RIGHT + 18, H / 2, 28, H + 40, 0x3a3f46).setDepth(1);
 
@@ -799,6 +800,7 @@ export default class GameScene extends Phaser.Scene {
 
   scrollWorld(dt) {
     const dy = this.speed * dt * 0.85;
+    this.road.tilePositionY += dy;
     const wrap = (obj, h) => {
       obj.y += dy;
       if (obj.y > H + h) obj.y -= h * 4;

@@ -1,224 +1,244 @@
-// src/assetgen/ui.js — split from the original monolithic AssetGenerator.
+// src/assetgen/ui.js — UI textures (logo, buttons, hearts, stars, minimap, banners).
 import { textureFactory } from './helpers.js';
+import { shade, starPoints } from './style.js';
 
 /**
- * UI textures (logo, buttons, hearts, minimap).
+ * UI textures.
  */
 export function generateUI(scene) {
   const makeTexture = textureFactory(scene);
 
+  // =========================================================================
+  // Blocky pixel font.
+  //
+  // Each glyph is a set of [col, row, wBlocks, hBlocks] rectangles on a
+  // 6-wide x 10-tall grid. At scale 1 each block is BLOCK_S px, letters
+  // advance BLOCK_ADVANCE px and spaces advance BLOCK_SPACE px.
+  // =========================================================================
+  const BLOCK_S = 5;
+  const BLOCK_ADVANCE = 7 * BLOCK_S + 2;
+  const BLOCK_SPACE = 14;
+
+  const BLOCK_LETTERS = {
+    'B': [[0, 0, 1, 10], [1, 0, 4, 1], [1, 4, 4, 1], [1, 9, 4, 1], [5, 1, 1, 3], [5, 5, 1, 4]],
+    'I': [[0, 0, 5, 1], [2, 1, 1, 8], [0, 9, 5, 1]],
+    'G': [[1, 0, 4, 1], [0, 1, 1, 8], [1, 9, 4, 1], [5, 5, 1, 4], [3, 5, 2, 1]],
+    'R': [[0, 0, 1, 10], [1, 0, 4, 1], [5, 1, 1, 4], [1, 4, 4, 1], [3, 5, 1, 1], [4, 6, 1, 1], [5, 7, 1, 3]],
+    'W': [[0, 0, 1, 9], [1, 9, 1, 1], [2, 7, 1, 2], [3, 9, 1, 1], [4, 0, 1, 9], [5, 9, 1, 1]],
+    'E': [[0, 0, 1, 10], [1, 0, 5, 1], [1, 4, 4, 1], [1, 9, 5, 1]],
+    'C': [[1, 0, 5, 1], [0, 1, 1, 8], [1, 9, 5, 1]],
+    'K': [[0, 0, 1, 10], [5, 0, 1, 2], [4, 2, 1, 1], [3, 3, 1, 1], [2, 4, 1, 2], [3, 6, 1, 1], [4, 7, 1, 1], [5, 8, 1, 2]],
+    'L': [[0, 0, 1, 10], [0, 9, 5, 1]],
+    'U': [[0, 0, 1, 8], [5, 0, 1, 8], [0, 8, 6, 2]],
+    'V': [[0, 0, 1, 3], [5, 0, 1, 3], [1, 3, 1, 3], [4, 3, 1, 3], [2, 6, 1, 4], [3, 6, 1, 4]],
+    'P': [[0, 0, 1, 10], [1, 0, 4, 1], [5, 1, 1, 3], [1, 4, 4, 1]],
+    ' ': []
+  };
+
+  function blockTextWidth(text) {
+    let w = 0;
+    for (const ch of text) w += ch === ' ' ? BLOCK_SPACE : BLOCK_ADVANCE;
+    return w;
+  }
+
+  /**
+   * Draw blocky text with 3D extrusion, outline, bevel and specular pass.
+   * Auto-scales to fit `maxWidth`. `x`/`y` are the top-left of the (scaled)
+   * text; callers should center with (canvasW - blockTextWidth(text)*scale)/2.
+   */
+  function drawBlockText(g, text, x, y, opts = {}) {
+    const {
+      maxWidth,
+      base = 0xE8342A,
+      extrude = 0x5c0d12,
+      outline = 0x14060a,
+      bevelLight = null,
+      bevelDark = null,
+      extrudeDepth = 3
+    } = opts;
+    const scale = maxWidth ? Math.min(1, maxWidth / blockTextWidth(text)) : 1;
+    const P = (v) => v * scale;
+    const depth = extrudeDepth * scale;
+    const light = bevelLight ?? shade(base, 0.45);
+    const dark = bevelDark ?? shade(base, -0.35);
+
+    const rects = [];
+    let cx = 0;
+    for (const ch of text) {
+      const def = BLOCK_LETTERS[ch];
+      if (def) {
+        for (const b of def) rects.push([cx + b[0] * BLOCK_S, b[1] * BLOCK_S, b[2] * BLOCK_S, b[3] * BLOCK_S]);
+      }
+      cx += ch === ' ' ? BLOCK_SPACE : BLOCK_ADVANCE;
+    }
+
+    // 1. 3D extrusion (offset down-right)
+    g.fillStyle(extrude);
+    for (const [bx, by, bw, bh] of rects) g.fillRect(x + P(bx) + depth, y + P(by) + depth, P(bw), P(bh));
+    // 2. outline — inflated blocks; adjacent blocks merge into one silhouette
+    const o = Math.max(1, 1.4 * scale);
+    g.fillStyle(outline);
+    for (const [bx, by, bw, bh] of rects) g.fillRect(x + P(bx) - o, y + P(by) - o, P(bw) + 2 * o, P(bh) + 2 * o);
+    // 3. base fill
+    g.fillStyle(base);
+    for (const [bx, by, bw, bh] of rects) g.fillRect(x + P(bx), y + P(by), P(bw), P(bh));
+    // 4. bevel: light top / dark bottom per block
+    g.fillStyle(light, 0.85);
+    for (const [bx, by, bw, bh] of rects) g.fillRect(x + P(bx), y + P(by), P(bw), Math.max(1, P(bh) * 0.28));
+    g.fillStyle(dark, 0.8);
+    for (const [bx, by, bw, bh] of rects) {
+      const bh2 = Math.max(1, P(bh) * 0.22);
+      g.fillRect(x + P(bx), y + P(by) + P(bh) - bh2, P(bw), bh2);
+    }
+    // 5. specular top line
+    g.fillStyle(0xffffff, 0.35);
+    for (const [bx, by, bw, bh] of rects) g.fillRect(x + P(bx), y + P(by), P(bw), Math.max(0.8, 1 * scale));
+
+    return { width: blockTextWidth(text) * scale, height: 10 * BLOCK_S * scale };
+  }
 
   // =========================================================================
-  // 28. LOGO (400x100) — "BIG RIG WRECKER" in blocky pixel-font
+  // 28. LOGO (400x100) — "BIG RIG WRECKER", auto-scaled to fit the canvas.
   // =========================================================================
   makeTexture('logo', 400, 100, (g) => {
-    // Background — transparent, so just draw letters
-
-    // Define each letter as an array of [x, y, w, h] rectangles (blocky pixel font)
-    // Each letter fits in a 24x50 grid, scaled from 5px blocks
-    const S = 5; // block size for letter construction
-
-    // Letter definitions - each is array of [col, row, width_blocks, height_blocks]
-    const letters = {
-      'B': [[0,0,1,10],[1,0,4,1],[1,4,4,1],[1,9,4,1],[5,1,1,3],[5,5,1,4]],
-      'I': [[0,0,5,1],[2,1,1,8],[0,9,5,1]],
-      'G': [[1,0,4,1],[0,1,1,8],[1,9,4,1],[5,5,1,4],[3,5,2,1]],
-      'R': [[0,0,1,10],[1,0,4,1],[5,1,1,4],[1,4,4,1],[3,5,1,1],[4,6,1,1],[5,7,1,3]],
-      'W': [[0,0,1,9],[1,9,1,1],[2,7,1,2],[3,9,1,1],[4,0,1,9],[5,9,1,1]],
-      'E': [[0,0,1,10],[1,0,5,1],[1,4,4,1],[1,9,5,1]],
-      'C': [[1,0,5,1],[0,1,1,8],[1,9,5,1]],
-      'K': [[0,0,1,10],[5,0,1,2],[4,2,1,1],[3,3,1,1],[2,4,1,2],[3,6,1,1],[4,7,1,1],[5,8,1,2]],
-      ' ': [] // space
-    };
-
     const text = 'BIG RIG WRECKER';
-    let cursorX = 12; // starting X position
-    const baseY = 18; // Y offset for letters
+    const totalW = blockTextWidth(text);
+    const scale = Math.min(1, 380 / totalW);
+    const textX = (400 - totalW * scale) / 2;
+    const textY = 22;
+    const { height: textH } = drawBlockText(g, text, textX, textY, {
+      maxWidth: 380,
+      base: 0xE23127,
+      extrude: 0x4d0b10,
+      outline: 0x12050a,
+      bevelLight: 0xFF7A5E,
+      bevelDark: 0x8E141C,
+      extrudeDepth: 3.5
+    });
 
-    // Shadow pass first
-    for (let ci = 0; ci < text.length; ci++) {
-      const ch = text[ci];
-      const def = letters[ch];
-      if (!def) { cursorX += 14; continue; }
-      if (def.length === 0) { cursorX += 14; continue; }
-
-      g.fillStyle(0x550000);
-      for (const block of def) {
-        g.fillRect(cursorX + block[0] * S + 2, baseY + block[1] * S + 2,
-                   (block[2] || 1) * S, (block[3] || 1) * S);
-      }
-      cursorX += 7 * S + 2; // letter width + gap
-    }
-
-    // Main letters — red
-    cursorX = 12;
-    for (let ci = 0; ci < text.length; ci++) {
-      const ch = text[ci];
-      const def = letters[ch];
-      if (!def) { cursorX += 14; continue; }
-      if (def.length === 0) { cursorX += 14; continue; }
-
-      // Red fill
-      g.fillStyle(0xDD2222);
-      for (const block of def) {
-        g.fillRect(cursorX + block[0] * S, baseY + block[1] * S,
-                   (block[2] || 1) * S, (block[3] || 1) * S);
-      }
-
-      // Inner highlight — lighter red on top portion
-      g.fillStyle(0xFF4444, 0.5);
-      for (const block of def) {
-        const bh = (block[3] || 1) * S;
-        g.fillRect(cursorX + block[0] * S, baseY + block[1] * S,
-                   (block[2] || 1) * S, Math.floor(bh / 2));
-      }
-
-      cursorX += 7 * S + 2;
-    }
-
-    // Yellow accent underline
-    g.fillStyle(0xFFCC00);
-    g.fillRect(10, baseY + 55, 380, 4);
-    g.fillStyle(0xFFEE44, 0.6);
-    g.fillRect(10, baseY + 55, 380, 2);
-
-    // Small yellow decorative dots at ends
-    g.fillStyle(0xFFDD00);
-    g.fillCircle(8, baseY + 57, 3);
-    g.fillCircle(392, baseY + 57, 3);
+    // Yellow underline that tracks the actual text width
+    const uw = totalW * scale;
+    const uy = textY + textH + 8;
+    g.fillStyle(0x241503);
+    g.fillRect(textX - 3, uy + 2, uw + 6, 7);
+    g.fillStyle(0xE8A200);
+    g.fillRect(textX - 3, uy, uw + 6, 6);
+    g.fillStyle(0xFFD84D);
+    g.fillRect(textX - 3, uy, uw + 6, 2.5);
+    // Diamond end caps
+    g.fillStyle(0xFFD84D);
+    g.fillTriangle(textX - 11, uy + 3, textX - 3, uy - 2, textX - 3, uy + 10);
+    g.fillTriangle(textX + uw + 11, uy + 3, textX + uw + 3, uy - 2, textX + uw + 3, uy + 10);
   });
 
   // =========================================================================
   // 29. BUTTON (200x50)
   // =========================================================================
   makeTexture('button', 200, 50, (g) => {
-    // Outer border — lighter blue
-    g.fillStyle(0x3366AA);
-    g.fillRoundedRect(0, 0, 200, 50, 10);
-
-    // Dark blue fill
-    g.fillStyle(0x1a3366);
-    g.fillRoundedRect(2, 2, 196, 46, 9);
-
-    // Inner body
-    g.fillStyle(0x224488);
-    g.fillRoundedRect(4, 4, 192, 42, 8);
-
-    // Top highlight strip — lighter
-    g.fillStyle(0x3366BB, 0.6);
-    g.fillRoundedRect(6, 5, 188, 14, 6);
-
-    // Bright top edge
-    g.fillStyle(0x5588CC, 0.4);
-    g.fillRect(10, 6, 180, 4);
-
-    // Bottom darker area
-    g.fillStyle(0x112244, 0.4);
-    g.fillRect(6, 32, 188, 12);
-
-    // Subtle inner glow
-    g.fillStyle(0x4477BB, 0.15);
-    g.fillRoundedRect(20, 10, 160, 30, 5);
+    // drop shadow
+    g.fillStyle(0x000000, 0.3);
+    g.fillRoundedRect(2, 5, 196, 44, 10);
+    // outer frame
+    g.fillStyle(0x0d1b3a);
+    g.fillRoundedRect(0, 0, 200, 50, 11);
+    // body base
+    g.fillStyle(0x27478f);
+    g.fillRoundedRect(1.5, 1.5, 197, 47, 10);
+    // bottom shade
+    g.fillStyle(0x16295c, 0.9);
+    g.fillRect(3, 30, 194, 18);
+    // top light
+    g.fillStyle(0x3f68c4, 0.95);
+    g.fillRect(3, 3, 194, 16);
+    // gloss
+    g.fillStyle(0xffffff, 0.14);
+    g.fillRoundedRect(6, 4, 188, 14, 7);
+    // inner edges
+    g.fillStyle(0x9fc0ff, 0.5);
+    g.fillRect(10, 3.5, 180, 1.5);
+    g.fillStyle(0x050d24, 0.6);
+    g.fillRect(10, 46.5, 180, 1.5);
+    // outline
+    g.lineStyle(2, 0x060f26, 0.9);
+    g.strokeRoundedRect(1, 1, 198, 48, 10);
   });
 
   // =========================================================================
   // 30. HEART (20x20)
   // =========================================================================
   makeTexture('heart', 20, 20, (g) => {
-    // Heart shape using circles and triangle
-    // Shadow
-    g.fillStyle(0x000000, 0.2);
-    g.fillCircle(7, 8, 5);
-    g.fillCircle(14, 8, 5);
-    g.fillTriangle(2, 9, 18, 9, 10, 19);
-
-    // Deep red base
-    g.fillStyle(0xCC0000);
-    g.fillCircle(6, 7, 5);
-    g.fillCircle(14, 7, 5);
-    g.fillTriangle(1, 8, 19, 8, 10, 18);
-
-    // Brighter red overlay
-    g.fillStyle(0xEE1111);
-    g.fillCircle(6, 7, 4);
-    g.fillCircle(14, 7, 4);
-    g.fillTriangle(3, 8, 17, 8, 10, 16);
-
-    // Highlight
-    g.fillStyle(0xFF6666, 0.6);
-    g.fillCircle(5, 5, 2.5);
-
-    // Bright spot
-    g.fillStyle(0xFFAAAA, 0.5);
-    g.fillCircle(5, 4, 1.2);
+    const L = { x: 6.4, y: 7.2, r: 4.6 };
+    const R = { x: 13.6, y: 7.2, r: 4.6 };
+    const tip = { x: 10, y: 18.6 };
+    // shadow
+    g.fillStyle(0x000000, 0.28);
+    g.fillCircle(L.x, L.y + 1.6, L.r + 0.8);
+    g.fillCircle(R.x, R.y + 1.6, R.r + 0.8);
+    g.fillTriangle(L.x - 4.6, L.y + 1.6, R.x + 4.6, L.y + 1.6, tip.x, tip.y + 1.6);
+    // outline
+    g.fillStyle(0x3d040c);
+    g.fillCircle(L.x, L.y, L.r + 1);
+    g.fillCircle(R.x, R.y, R.r + 1);
+    g.fillTriangle(L.x - L.r - 1, L.y, R.x + R.r + 1, L.y, tip.x, tip.y + 1);
+    // base
+    g.fillStyle(0xE01528);
+    g.fillCircle(L.x, L.y, L.r);
+    g.fillCircle(R.x, R.y, R.r);
+    g.fillTriangle(L.x - L.r, L.y, R.x + R.r, L.y, tip.x, tip.y);
+    // bottom shade
+    g.fillStyle(0x8E0E1C, 0.75);
+    g.fillTriangle(L.x - L.r * 0.8, L.y + 2.5, R.x + R.r * 0.8, L.y + 2.5, tip.x, tip.y - 0.6);
+    // top light
+    g.fillStyle(0xFF5A4E, 0.8);
+    g.fillCircle(L.x - 0.8, L.y - 1, L.r * 0.72);
+    g.fillCircle(R.x - 0.8, R.y - 1, R.r * 0.72);
+    // gloss
+    g.fillStyle(0xFFC9BE, 0.85);
+    g.fillCircle(5.2, 5.4, 1.6);
+    g.fillStyle(0xffffff, 0.9);
+    g.fillCircle(4.9, 5.1, 0.8);
   });
 
   // =========================================================================
   // 31. STAR (20x20)
   // =========================================================================
   makeTexture('star', 20, 20, (g) => {
-    // Glow
-    g.fillStyle(0xFFDD00, 0.15);
-    g.fillCircle(10, 10, 10);
-
-    // Star shape — 5-pointed using overlapping triangles
-    // Outer star - dark yellow shadow
-    g.fillStyle(0xBB9900);
-    // Top point
-    g.fillTriangle(10, 0, 7, 8, 13, 8);
-    // Right point
-    g.fillTriangle(20, 7, 12, 7, 13, 13);
-    // Bottom-right
-    g.fillTriangle(16, 19, 12, 12, 10, 14);
-    // Bottom-left
-    g.fillTriangle(4, 19, 8, 12, 10, 14);
-    // Left point
-    g.fillTriangle(0, 7, 8, 7, 7, 13);
-
-    // Bright yellow star on top
-    g.fillStyle(0xFFDD00);
-    g.fillTriangle(10, 1, 7.5, 7.5, 12.5, 7.5);
-    g.fillTriangle(19, 7.5, 12, 7.5, 13, 12);
-    g.fillTriangle(15.5, 18, 12, 11.5, 10, 13.5);
-    g.fillTriangle(4.5, 18, 8, 11.5, 10, 13.5);
-    g.fillTriangle(1, 7.5, 8, 7.5, 7, 12);
-
-    // Center fill
-    g.fillStyle(0xFFDD00);
-    g.fillCircle(10, 10, 4);
-
-    // Highlight
-    g.fillStyle(0xFFEE66, 0.6);
-    g.fillCircle(8, 7, 3);
-
-    g.fillStyle(0xFFFFAA, 0.5);
-    g.fillCircle(8, 6, 1.5);
+    const cx = 10, cy = 10.6;
+    // glow
+    g.fillStyle(0xFFC400, 0.12);
+    g.fillCircle(cx, cy, 10);
+    // shadow/outline (slightly larger star offset down)
+    g.fillStyle(0x6b4a00, 0.95);
+    g.fillPoints(starPoints(cx, cy + 1.2, 9.2, 3.8));
+    // base
+    g.fillStyle(0xFFC400);
+    g.fillPoints(starPoints(cx, cy, 9, 3.7));
+    // bottom shade
+    g.fillStyle(0xD89B00, 0.55);
+    g.fillPoints(starPoints(cx, cy + 1.6, 5.2, 2.1));
+    // top light
+    g.fillStyle(0xFFE066, 0.75);
+    g.fillPoints(starPoints(cx, cy - 1.2, 5.6, 2.3));
+    // specular on the top point
+    g.fillStyle(0xFFF6C8, 0.9);
+    g.fillTriangle(cx - 1.6, cy - 7.2, cx + 1.6, cy - 7.2, cx, cy - 3.4);
   });
 
   // =========================================================================
   // 32. MINIMAP BG (150x150)
   // =========================================================================
   makeTexture('minimap_bg', 150, 150, (g) => {
-    // Dark semi-transparent rounded square
-    g.fillStyle(0x111122, 0.7);
+    g.fillStyle(0x0c1120, 0.78);
     g.fillRoundedRect(0, 0, 150, 150, 12);
-
-    // Border
     g.lineStyle(2, 0x334466, 0.8);
     g.strokeRoundedRect(1, 1, 148, 148, 12);
-
-    // Inner border
     g.lineStyle(1, 0x223344, 0.4);
     g.strokeRoundedRect(4, 4, 142, 142, 10);
-
-    // Subtle grid lines
     g.lineStyle(0.5, 0x223344, 0.2);
     for (let i = 15; i < 150; i += 15) {
       g.lineBetween(i, 5, i, 145);
       g.lineBetween(5, i, 145, i);
     }
-
-    // Corner decorations
     g.fillStyle(0x334466, 0.5);
     g.fillRect(5, 5, 8, 2);
     g.fillRect(5, 5, 2, 8);
@@ -234,15 +254,10 @@ export function generateUI(scene) {
   // 33. MINIMAP PLAYER (6x6)
   // =========================================================================
   makeTexture('minimap_player', 6, 6, (g) => {
-    // Bright green glow
     g.fillStyle(0x00FF00, 0.3);
     g.fillCircle(3, 3, 3);
-
-    // Bright green dot
     g.fillStyle(0x00FF00);
     g.fillCircle(3, 3, 2.5);
-
-    // White center
     g.fillStyle(0xAAFFAA, 0.6);
     g.fillCircle(3, 3, 1);
   });
@@ -251,15 +266,10 @@ export function generateUI(scene) {
   // 34. MINIMAP ENEMY (4x4)
   // =========================================================================
   makeTexture('minimap_enemy', 4, 4, (g) => {
-    // Red glow
     g.fillStyle(0xFF0000, 0.3);
     g.fillCircle(2, 2, 2);
-
-    // Red dot
     g.fillStyle(0xFF0000);
     g.fillCircle(2, 2, 1.5);
-
-    // Bright center
     g.fillStyle(0xFF6666, 0.5);
     g.fillCircle(2, 2, 0.7);
   });
@@ -268,48 +278,48 @@ export function generateUI(scene) {
   // 50. LEVEL UP BANNER (400x100)
   // =========================================================================
   makeTexture('levelup_banner', 400, 100, (g) => {
-    // Background
-    g.fillStyle(0x000000, 0.85);
-    g.fillRoundedRect(0, 0, 400, 100, 16);
-    g.lineStyle(4, 0xFFCC00, 1);
-    g.strokeRoundedRect(2, 2, 396, 96, 14);
-    // Gold trim
-    g.fillStyle(0xFFCC00);
-    g.fillRoundedRect(4, 4, 392, 8, 10);
-    g.fillRoundedRect(4, 88, 392, 8, 10);
-    // "LEVEL UP" text (blocky)
-    g.fillStyle(0xFF4400);
-    const letters = 'LEVELUP';
-    let x = 50;
-    for (const ch of letters) {
-      if (ch === 'L') {
-        g.fillRect(x, 20, 4, 40);
-        g.fillRect(x, 56, 20, 4);
-      } else if (ch === 'E') {
-        g.fillRect(x, 20, 20, 4);
-        g.fillRect(x, 20, 4, 20);
-        g.fillRect(x, 40, 16, 4);
-        g.fillRect(x, 56, 20, 4);
-      } else if (ch === 'V') {
-        g.fillRect(x, 20, 4, 30);
-        g.fillRect(x+16, 20, 4, 30);
-        g.fillTriangle(x, 50, x+10, 50, x+20, 56);
-      } else if (ch === 'U') {
-        g.fillRect(x, 20, 4, 36);
-        g.fillRect(x+16, 20, 4, 36);
-        g.fillRect(x, 56, 20, 4);
-      } else if (ch === 'P') {
-        g.fillRect(x, 20, 4, 36);
-        g.fillRect(x, 20, 16, 4);
-        g.fillRect(x, 38, 16, 4);
-        g.fillRect(x+16, 20, 4, 18);
-      }
-      x += 28;
-    }
-    x += 20;
-    // "UP"
-    g.fillRect(x, 20, 4, 36);
-    g.fillRect(x+16, 20, 4, 36);
-    g.fillRect(x, 56, 20, 4);
+    // panel shadow + body
+    g.fillStyle(0x000000, 0.55);
+    g.fillRoundedRect(3, 6, 394, 92, 14);
+    g.fillStyle(0x120d06, 0.94);
+    g.fillRoundedRect(0, 0, 400, 100, 14);
+    // vertical gradient bands
+    g.fillStyle(0x241a0a, 0.9);
+    g.fillRect(4, 4, 392, 40);
+    g.fillStyle(0x0d0904, 0.9);
+    g.fillRect(4, 56, 392, 40);
+    // gold trim
+    g.fillStyle(0x8a5c00);
+    g.fillRect(6, 6, 388, 3);
+    g.fillStyle(0xFFC400);
+    g.fillRect(6, 4, 388, 3);
+    g.fillStyle(0x8a5c00);
+    g.fillRect(6, 91, 388, 3);
+    g.fillStyle(0xFFC400);
+    g.fillRect(6, 89, 388, 3);
+    // side chevrons
+    g.fillStyle(0xFFC400, 0.5);
+    g.fillTriangle(14, 42, 26, 50, 14, 58);
+    g.fillTriangle(386, 42, 374, 50, 386, 58);
+
+    // "LEVEL UP" text, auto-scaled to fit
+    const text = 'LEVEL UP';
+    const tw = blockTextWidth(text);
+    const scale = Math.min(1, 360 / tw);
+    drawBlockText(g, text, (400 - tw * scale) / 2, 24, {
+      maxWidth: 360,
+      base: 0xFFC400,
+      extrude: 0x7a4a00,
+      outline: 0x241503,
+      bevelLight: 0xFFE9A8,
+      bevelDark: 0xC47F00,
+      extrudeDepth: 3
+    });
+    // underline swoosh
+    const uw = tw * scale;
+    g.fillStyle(0xFFC400, 0.8);
+    g.fillRect((400 - uw) / 2, 86, uw, 2.5);
+    g.fillStyle(0xFFE9A8, 0.9);
+    g.fillRect((400 - uw) / 2, 86, uw * 0.5, 1.2);
   });
 }
