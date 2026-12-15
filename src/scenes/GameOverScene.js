@@ -85,6 +85,11 @@ export default class GameOverScene extends Phaser.Scene {
     }
     const highScore = Math.max(savedHigh, this.finalScore);
 
+    // Report the final score to the Playables SDK (no-op outside a Playable
+    // environment). The highest value sent is what shows in the Playable UI,
+    // so it must match the in-game high-score display above.
+    this.sendScore(this.finalScore);
+
     // Score display
     const scoreLabel = this.add.text(width / 2, 92, 'FINAL SCORE', {
       fontFamily: 'Arial, sans-serif',
@@ -211,19 +216,15 @@ export default class GameOverScene extends Phaser.Scene {
       });
     });
     
-    // Share score / Ad break button for Playables
-    if (this.game.playables?.getIsPlayable()) {
-      this.createButton(width / 2, buttonsY + 55, 'SHARE SCORE', () => {
-        if (this.game.playables) {
-          this.game.playables.endGameplay(this.finalScore, {
-            carsWrecked: this.carsWrecked,
-            maxCombo: this.maxCombo,
-            distance: Math.floor(this.distanceTraveled),
-            level: this.levelReached
-          });
-        }
-      });
-    }
+  }
+
+  /**
+   * Send the final score to the Playables SDK. Called automatically when the
+   * game-over screen appears; a no-op outside a Playable environment.
+   */
+  sendScore(value) {
+    const pb = this.game.playables;
+    if (pb && typeof pb.sendScore === 'function') pb.sendScore(value);
   }
 
   createButton(x, y, label, callback) {

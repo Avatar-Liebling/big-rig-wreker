@@ -4,6 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>Big Rig Wrecker</title>
+  <meta name="description" content="Big Rig Wrecker — a fast-paced semi-truck arcade game for YouTube Playables. Dodge traffic, wreck cars, and survive the boss." />
+  <meta property="og:title" content="Big Rig Wrecker" />
+  <meta property="og:description" content="A fast-paced semi-truck arcade game for YouTube Playables. Dodge traffic, wreck cars, and survive the boss." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!--
+    YouTube Playables SDK — must load BEFORE any game code (blocking script).
+    It is a no-op when served outside a Playable environment.
+    https://developers.google.com/youtube/gaming/playables/reference/sdk
+  -->
+  <script src="https://youtube.com/game_api/v1"></script>
+
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {

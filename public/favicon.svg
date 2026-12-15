@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#141414"/>
+  <!-- trailer -->
+  <rect x="7" y="15" width="31" height="24" rx="3" fill="#ff4400"/>
+  <rect x="11" y="19" width="23" height="6" rx="1.5" fill="#ffffff" opacity="0.85"/>
+  <!-- cab -->
+  <path d="M41 27 h9 a3 3 0 0 1 2.4 1.2 l5.2 7.6 c.5 .7 .8 1.5 .8 2.4 v3.8 H41 z" fill="#ffb300"/>
+  <path d="M44 29 h6 l4.6 6.6 H44 z" fill="#bfe3ff"/>
+  <!-- chassis -->
+  <rect x="7" y="39" width="51" height="4" rx="2" fill="#8a8f98"/>
+  <!-- wheels -->
+  <circle cx="16" cy="47" r="6" fill="#e8eaed"/><circle cx="16" cy="47" r="2.5" fill="#3c4043"/>
+  <circle cx="29" cy="47" r="6" fill="#e8eaed"/><circle cx="29" cy="47" r="2.5" fill="#3c4043"/>
+  <circle cx="51" cy="47" r="6" fill="#e8eaed"/><circle cx="51" cy="47" r="2.5" fill="#3c4043"/>
+</svg>

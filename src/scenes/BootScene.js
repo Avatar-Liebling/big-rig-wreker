@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import AssetGenerator from '../AssetGenerator.js';
+import AssetGenerator from '../assetgen/index.js';
 import AudioManager from '../AudioManager.js';
 
 export default class BootScene extends Phaser.Scene {
@@ -10,8 +10,9 @@ export default class BootScene extends Phaser.Scene {
   create() {
     const { width, height } = this.cameras.main;
 
-    // Generate all procedural textures
-    AssetGenerator.generate(this);
+    // YouTube Playables: signal the first frame while the loading screen is
+    // visible. Idempotent — main.js also calls it once the bridge is ready.
+    if (this.game.playables) this.game.playables.firstFrameReady();
 
     // Create and store audio manager
     this.game.audioManager = new AudioManager();
@@ -53,17 +54,6 @@ export default class BootScene extends Phaser.Scene {
       color: '#cccccc',
     }).setOrigin(0.5);
 
-    // Dots animation for loading text
-    let dotCount = 0;
-    this.time.addEvent({
-      delay: 400,
-      loop: true,
-      callback: () => {
-        dotCount = (dotCount + 1) % 4;
-        loadingText.setText('LOADING' + '.'.repeat(dotCount));
-      },
-    });
-
     // Loading bar background
     const barWidth = 400;
     const barHeight = 24;
@@ -80,12 +70,8 @@ export default class BootScene extends Phaser.Scene {
     trackGfx.fillStyle(0x222222, 1);
     trackGfx.fillRoundedRect(barX, barY, barWidth, barHeight, 3);
 
-    // Fill bar (animated)
+    // Fill bar (driven by real progress)
     const fillGfx = this.add.graphics();
-    this.loadProgress = 0;
-    const totalDuration = 2000;
-    const steps = 60;
-    const stepDuration = totalDuration / steps;
 
     // Percentage text
     const percentText = this.add.text(width / 2, barY + barHeight / 2, '0%', {
@@ -95,8 +81,8 @@ export default class BootScene extends Phaser.Scene {
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    // Subtitle text
-    this.add.text(width / 2, height * 0.82, 'Preparing the highway...', {
+    // Step label — shows what is actually being generated
+    const statusText = this.add.text(width / 2, height * 0.82, 'Preparing the highway...', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '13px',
       color: '#666666',
@@ -110,38 +96,30 @@ export default class BootScene extends Phaser.Scene {
       color: '#444444',
     }).setOrigin(1, 1);
 
-    // Animate loading bar
-    this.time.addEvent({
-      delay: stepDuration,
-      repeat: steps - 1,
-      callback: () => {
-        this.loadProgress += 1 / steps;
-        if (this.loadProgress > 1) this.loadProgress = 1;
+    // Honest progress: the bar only ever reflects completed work, and the
+    // label names the asset category currently being generated.
+    const setProgress = (fraction, label) => {
+      const p = Math.max(0, Math.min(1, fraction));
+      const fillWidth = barWidth * p;
+      fillGfx.clear();
+      // Base orange
+      fillGfx.fillStyle(0xff4400, 1);
+      fillGfx.fillRoundedRect(barX, barY, fillWidth, barHeight, 3);
+      // Lighter highlight on top half
+      fillGfx.fillStyle(0xff6622, 0.5);
+      fillGfx.fillRoundedRect(barX, barY, fillWidth, barHeight / 2, { tl: 3, tr: 3, bl: 0, br: 0 });
+      percentText.setText(Math.round(p * 100) + '%');
+      if (label) statusText.setText(label);
+    };
 
-        fillGfx.clear();
-
-        // Gradient-like fill using two colors
-        const fillWidth = barWidth * this.loadProgress;
-        // Base orange
-        fillGfx.fillStyle(0xff4400, 1);
-        fillGfx.fillRoundedRect(barX, barY, fillWidth, barHeight, 3);
-        // Lighter highlight on top half
-        fillGfx.fillStyle(0xff6622, 0.5);
-        fillGfx.fillRoundedRect(barX, barY, fillWidth, barHeight / 2, { tl: 3, tr: 3, bl: 0, br: 0 });
-
-        percentText.setText(Math.round(this.loadProgress * 100) + '%');
-
-        // When complete, transition
-        if (this.loadProgress >= 1) {
-          loadingText.setText('READY!');
-          this.time.delayedCall(400, () => {
-            this.cameras.main.fadeOut(500, 0, 0, 0);
-            this.cameras.main.once('camerafadeoutcomplete', () => {
-              this.scene.start('MenuScene');
-            });
-          });
-        }
-      },
+    AssetGenerator.generateAsync(this, setProgress).then(() => {
+      loadingText.setText('READY!');
+      this.time.delayedCall(400, () => {
+        this.cameras.main.fadeOut(500, 0, 0, 0);
+        this.cameras.main.once('camerafadeoutcomplete', () => {
+          this.scene.start('MenuScene');
+        });
+      });
     });
   }
 }

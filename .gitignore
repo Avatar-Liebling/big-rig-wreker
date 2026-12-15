@@ -5,3 +5,10 @@ pnpm-debug.log
 dist/
 .DS_Store
 *.local
+
+# scratch / logs
+preview.log
+tests/output/
+
+# local GitHub token for toggle-repo-visibility.ps1
+.github-token
