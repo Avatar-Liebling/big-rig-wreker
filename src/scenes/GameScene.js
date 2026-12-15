@@ -1,4 +1,18 @@
 import Phaser from 'phaser';
+import { getDailySeed, generateDailyGoals } from '../utils/dailyGoals.js';
+import {
+  POLICE_SPAWN_SCORE,
+  SOFT_OBSTACLE_POINTS,
+  COIN_POINTS,
+  DAILY_CHALLENGE_BONUS,
+  BOSS_DEFEAT_BASE,
+  SCORE_MILESTONES,
+  DISTANCE_MILESTONES,
+  levelForScore,
+  wreckPoints,
+  distanceScore,
+  nextCombo,
+} from '../utils/scoring.js';
 
 const W = 800;
 const H = 450;
@@ -22,12 +36,6 @@ const STARTING_VEHICLE = {
   size: [65, 35],
   trailer: null
 };
-
-// Daily challenge seed (based on date)
-function getDailySeed() {
-  const d = new Date();
-  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-}
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -1014,7 +1022,7 @@ export default class GameScene extends Phaser.Scene {
 
   defeatBoss() {
     if (!this.boss) return;
-    const bonus = 5000 * this.combo;
+    const bonus = BOSS_DEFEAT_BASE * this.combo;
     this.score += bonus;
     this.flashBanner('BOSS DEFEATED! +' + bonus.toLocaleString());
     this.game.audioManager?.play('level_complete');
@@ -1108,23 +1116,7 @@ export default class GameScene extends Phaser.Scene {
 
   generateDailyGoals() {
     // Deterministic daily goals based on seed
-    const rng = (seed) => {
-      let s = seed;
-      return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    };
-    const r = rng(this.dailySeed);
-    
-    const goalTypes = [
-      { type: 'wrecks', target: 10 + Math.floor(r() * 20), desc: 'Wreck {target} vehicles' },
-      { type: 'distance', target: 5000 + Math.floor(r() * 10000), desc: 'Drive {target}m' },
-      { type: 'combo', target: 3 + Math.floor(r() * 3), desc: 'Reach x{target} combo' },
-      { type: 'coins', target: 3 + Math.floor(r() * 5), desc: 'Collect {target} coins' },
-      { type: 'perfect', target: 1, desc: 'Complete without damage' },
-    ];
-    
-    // Pick 3 goals for today
-    const shuffled = [...goalTypes].sort(() => r() - 0.5);
-    return shuffled.slice(0, 3);
+    return generateDailyGoals(this.dailySeed);
   }
 
   checkDailyProgress() {
@@ -1144,8 +1136,8 @@ export default class GameScene extends Phaser.Scene {
     
     if (completed === this.dailyGoals.length) {
       this.dailyCompleted = true;
-      this.flashBanner('DAILY CHALLENGE COMPLETE! +5000');
-      this.score += 5000;
+      this.flashBanner(`DAILY CHALLENGE COMPLETE! +${DAILY_CHALLENGE_BONUS}`);
+      this.score += DAILY_CHALLENGE_BONUS;
       this.game.audioManager?.play('level_complete');
     }
   }
@@ -1322,12 +1314,12 @@ export default class GameScene extends Phaser.Scene {
 
     this.distance += this.speed * dt * 0.08;
     this.dailyProgress.distance = Math.floor(this.distance);
-    this.score += Math.floor(this.speed * dt * 0.4);
+    this.score += distanceScore(this.speed, dt);
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.combo = 1;
     }
-    const nextLevel = 1 + Math.floor(this.score / 2000);
+    const nextLevel = levelForScore(this.score);
     if (nextLevel > this.level) {
       this.level = nextLevel;
       this.flashBanner('LEVEL ' + this.level);
@@ -1505,7 +1497,7 @@ export default class GameScene extends Phaser.Scene {
     this.totalScoreEarned = this.score;
     
     // Score-based rewards
-    const scoreMilestones = [5000, 15000, 30000, 50000, 75000, 100000, 150000, 200000];
+    const scoreMilestones = SCORE_MILESTONES;
     for (const milestone of scoreMilestones) {
       if (oldScore < milestone && this.score >= milestone) {
         this.grantReward('score', milestone);
@@ -1519,7 +1511,7 @@ export default class GameScene extends Phaser.Scene {
     }
     
     // Distance-based rewards (every 10km)
-    const distanceMilestones = [10000, 25000, 50000, 100000, 200000];
+    const distanceMilestones = DISTANCE_MILESTONES;
     for (const milestone of distanceMilestones) {
       // Check if we just crossed this milestone
       const oldDist = this.distance - this.speed * 0.08; // approximate previous frame
@@ -1608,7 +1600,7 @@ export default class GameScene extends Phaser.Scene {
       this.spawnPower();
       this.powerTimer = 5 + Math.random() * 4;
     }
-    if (this.score > 800) {
+    if (this.score > POLICE_SPAWN_SCORE) {
       this.policeTimer -= dt;
       if (this.policeTimer <= 0) {
         this.spawnPolice();
@@ -1845,8 +1837,8 @@ export default class GameScene extends Phaser.Scene {
     }
     if (e.kind === 'soft') {
       e.wrecked = true;
-      this.score += 15;
-      this.floatText(e.x, e.y, '+15', '#ffdd88');
+      this.score += SOFT_OBSTACLE_POINTS;
+      this.floatText(e.x, e.y, '+' + SOFT_OBSTACLE_POINTS, '#ffdd88');
       this.game.audioManager?.play('crash');
       this.emitRadial(e.x, e.y, 'dust_particle', 8, { speed: { min: 30, max: 150 }, scale: { start: 1, end: 0 }, alpha: { start: 1, end: 0 }, blendMode: 'NORMAL' });
       e.destroy();
@@ -1928,12 +1920,12 @@ export default class GameScene extends Phaser.Scene {
 
   wreck(e, options = {}) {
     e.wrecked = true;
-    const points = (e.points || (e.kind === 'police' ? 500 : 100)) * this.combo;
+    const points = wreckPoints(e.points, e.kind, this.combo);
     this.score += points;
     this.carsWrecked += 1;
     this.dailyProgress.wrecks += 1;
     this.dailyProgress.combo = Math.max(this.dailyProgress.combo, this.combo + 1);
-    this.combo = Math.min(5, this.combo + 1);
+    this.combo = nextCombo(this.combo);
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.comboTimer = 3;
     this.floatText(e.x, e.y - 10, '+' + points, '#ffcc00');
@@ -2029,7 +2021,7 @@ export default class GameScene extends Phaser.Scene {
               const dist = Phaser.Math.Distance.Between(other.x, other.y, e.x, e.y);
               if (dist < tankerVehicleBlastRadius) {
                 other.wrecked = true;
-                const points = (other.points || (other.kind === 'police' ? 500 : 100)) * this.combo;
+                const points = wreckPoints(other.points, other.kind, this.combo);
                 this.score += points;
                 this.carsWrecked += 1;
                 this.floatText(other.x, other.y, '+' + points, '#ffcc00');
@@ -2082,7 +2074,7 @@ export default class GameScene extends Phaser.Scene {
         if (dist < vehicleBlastRadius) {
           other.wrecked = true;
           // Award points for vehicles caught in blast
-          const points = (other.points || (other.kind === 'police' ? 500 : 100)) * this.combo;
+          const points = wreckPoints(other.points, other.kind, this.combo);
           this.score += points;
           this.carsWrecked += 1;
           this.floatText(other.x, other.y, '+' + points, '#ffcc00');
@@ -2195,8 +2187,8 @@ export default class GameScene extends Phaser.Scene {
           this.floatText(x, y, 'NITRO', '#ff8800');
         },
         coin: () => {
-          this.score += 50;
-          this.floatText(x, y, '+50', '#ffdd00');
+          this.score += COIN_POINTS;
+          this.floatText(x, y, '+' + COIN_POINTS, '#ffdd00');
           this.dailyProgress.coins += 1;
           // Animated coin sprite
           const coinAnim = this.add.sprite(x, y, 'coin_0').setDepth(30).setScale(1.5);
