@@ -9,6 +9,9 @@ export default class MenuScene extends Phaser.Scene {
     const { width, height } = this.cameras.main;
     this.audioInitialized = false;
 
+    // YouTube Playables: the main menu is fully interactable — signal ready.
+    if (this.game.playables) this.game.playables.gameReady();
+
     this.cameras.main.setBackgroundColor('#1a1a2e');
 
     // ─── Scrolling road background ───

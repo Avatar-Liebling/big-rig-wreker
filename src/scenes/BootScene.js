@@ -10,6 +10,10 @@ export default class BootScene extends Phaser.Scene {
   create() {
     const { width, height } = this.cameras.main;
 
+    // YouTube Playables: signal the first frame while the loading screen is
+    // visible. Idempotent — main.js also calls it once the bridge is ready.
+    if (this.game.playables) this.game.playables.firstFrameReady();
+
     // Generate all procedural textures
     AssetGenerator.generate(this);
 
