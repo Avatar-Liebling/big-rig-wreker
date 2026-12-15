@@ -1,0 +1,94 @@
+t=0s: {
+  bossActive: true,
+  bossY: 180,
+  bossVy: 0,
+  bossPhase: 1,
+  bossAttacking: false,
+  bossAttackTimer: 0.9833100000000001,
+  bossAttackCooldown: -0.016579999999999203,
+  bossAttackCount: 2,
+  bossMaxAttacks: 5,
+  bossRetreating: false,
+  bossChaseMode: false,
+  bossChaseTimer: 0,
+  bossQueued: false,
+  level: 10,
+  playerY: 340,
+  cameraHeight: 450,
+  bossBodyEnable: true,
+  bossId: 1795900521778.5857,
+  errors: []
+}
+t=5s: {
+  bossActive: true,
+  bossY: 180,
+  bossVy: 0,
+  bossPhase: 1,
+  bossAttacking: false,
+  bossAttackTimer: 1.466619999999999,
+  bossAttackCooldown: -0.01660999999999936,
+  bossAttackCount: 3,
+  bossMaxAttacks: 5,
+  bossRetreating: false,
+  bossChaseMode: false,
+  bossChaseTimer: 0,
+  bossQueued: false,
+  level: 10,
+  playerY: 340,
+  cameraHeight: 450,
+  bossBodyEnable: true,
+  bossId: 1795900521778.5857,
+  errors: []
+}
+t=10s: {
+  bossActive: true,
+  bossY: 180,
+  bossVy: 0,
+  bossPhase: 1,
+  bossAttacking: false,
+  bossAttackTimer: 1.949939999999999,
+  bossAttackCooldown: -0.016569999999999363,
+  bossAttackCount: 4,
+  bossMaxAttacks: 5,
+  bossRetreating: false,
+  bossChaseMode: false,
+  bossChaseTimer: 0,
+  bossQueued: false,
+  level: 10,
+  playerY: 340,
+  cameraHeight: 450,
+  bossBodyEnable: true,
+  bossId: 1795900521778.5857,
+  errors: []
+}
+t=15s: {
+  bossActive: false,
+  bossY: undefined,
+  bossVy: undefined,
+  bossPhase: undefined,
+  bossAttacking: undefined,
+  bossAttackTimer: undefined,
+  bossAttackCooldown: undefined,
+  bossAttackCount: 5,
+  bossMaxAttacks: 5,
+  bossRetreating: false,
+  bossChaseMode: false,
+  bossChaseTimer: 0,
+  bossQueued: false,
+  level: 15,
+  playerY: 340,
+  cameraHeight: 450,
+  bossBodyEnable: undefined,
+  bossId: undefined,
+  errors: []
+}
+✅ Boss retreated and cleaned up successfully!
+
+=== ERRORS (7) ===
+ERROR: [log] %c %c %c %c %c Phaser v3.90.0 (WebGL | Web Audio) %c https://phaser.io/v390 background: #ff0000 background: #ffff00 background: #00ff00 background: #00ffff color: #ffffff; background: #000000 background: transparent
+ERROR: [log] Big Rig Wrecker initialized - Playables: false
+ERROR: [warning] [.WebGL-0x40dc00622400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+ERROR: [warning] [.WebGL-0x40dc00622400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+ERROR: [warning] [.WebGL-0x40dc00622400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+ERROR: [warning] [.WebGL-0x40dc00622400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+ERROR: [error] [RETREAT] TRIGGERED: bossAttackCount= 5 bossMaxAttacks= 5 bossY= 220
