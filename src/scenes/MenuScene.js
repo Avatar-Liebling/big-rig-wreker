@@ -70,9 +70,8 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     // ─── Animated truck driving across the bottom ───
-    this.menuTruck = this.add.image(-100, height - 60, 'truck');
+    this.menuTruck = this.add.image(-100, height - 60, 'menu_truck');
     this.menuTruck.setDisplaySize(64, 32);
-    this.menuTruck.setAngle(-90); // face right
     this.menuTruck.setDepth(2);
     this.truckMoveSpeed = 150;
 
