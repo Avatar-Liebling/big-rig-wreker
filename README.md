@@ -94,7 +94,10 @@ Example: `http://localhost:4173/?debug=1`, then `node tests/test-body-sync.js`-s
 
 ## Deploying
 
-The game is deployed as a **static site** to Render.com (see `render.yaml`: `npm ci && npm run build`, publish `./dist`).
+The game is deployed as a **static site** — two paths are configured:
+
+- **Render.com** — `render.yaml` (`npm ci && npm run build`, publish `./dist`). This is the live URL: https://big-rig-wrecker.onrender.com
+- **GitHub Pages** — `.github/workflows/pages.yml` builds and deploys `dist/` to GitHub Pages on push to `main` (or manually via `workflow_dispatch`).
 
 ### Repo visibility toggle
 
