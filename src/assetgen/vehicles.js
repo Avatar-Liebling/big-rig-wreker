@@ -29,6 +29,22 @@ export function generateVehicles(scene) {
   // =========================================================================
 
   /**
+   * Top-down shading preset for bodyPanel: a mostly-flat roof lit from the
+   * left. Thin bright edge on the lit side, a gentle dark edge on the
+   * shadow side, and a near-uniform base in between — so top-down vehicles
+   * never read as a bright half / dark half split.
+   */
+  const TOP_DOWN_PANEL = {
+    topBand: 0.15,
+    botBand: 0.18,
+    topLight: 0.25,
+    botDark: -0.32,
+    topAlpha: 0.45,
+    botAlpha: 0.4,
+    baseDark: -0.03,
+  };
+
+  /**
    * Top-down semi TRACTOR, facing RIGHT: long hood at the front (x = w)
    * with grille, headlights and chrome bumper; cab behind it
    * (windshield, roof rack, AC, mirrors, dual chrome exhaust stacks,
@@ -43,24 +59,25 @@ export function generateVehicles(scene) {
       const hoodX = w - 2 - hoodW;                  // hood spans [hoodX, w-2]
       const cabX = Math.max(2, Math.round(w * 0.05)); // cab spans [cabX, hoodX]
       const cabW = hoodX - cabX;
-      const tireAx = Math.max(7, Math.round(h * 0.14));
-      const tireAc = Math.max(14, Math.round(w * 0.15));
+      const tireAx = Math.max(10, Math.round(w * 0.11));  // along the vehicle axis
+      const tireAc = Math.max(5, Math.round(h * 0.09));   // lateral (peeks under body)
 
       // Soft drop shadow
       dropShadow(g, cabX - 3, by - 3, (w - 2 - cabX) + 6, bodyH + 6, 8);
 
-      // Tires — front steering axle under the hood, drive axle under the cab
+      // Tires — front steering axle under the hood, drive axle under the cab.
+      // Long axis runs along the vehicle; they peek ~3px past the body sides.
       const frontX = hoodX + Math.round(hoodW * 0.08);
       const driveX = cabX + Math.round(cabW * 0.42);
-      const topY = by - Math.round(tireAc * 0.5);
-      const botY = by + bodyH - Math.round(tireAc * 0.5);
+      const topY = by - Math.round(tireAc * 0.55);
+      const botY = by + bodyH - tireAc + Math.round(tireAc * 0.55);
       tire(g, frontX, topY, tireAx, tireAc);
       tire(g, frontX, botY, tireAx, tireAc);
       tire(g, driveX, topY, tireAx, tireAc);
       tire(g, driveX, botY, tireAx, tireAc);
 
       // Hood
-      bodyPanel(g, hoodX, by, hoodW, bodyH, 5, shade(base, -0.06));
+      bodyPanel(g, hoodX, by, hoodW, bodyH, 5, shade(base, -0.06), TOP_DOWN_PANEL);
       // Hood center seam + side scoops
       g.fillStyle(0x000000, 0.2);
       g.fillRect(hoodX + Math.round(hoodW * 0.1), cy - 1,
@@ -70,29 +87,27 @@ export function generateVehicles(scene) {
       g.fillRect(hoodX + 3, by + bodyH - Math.round(bodyH * 0.06) - 1.5,
         hoodW - 5, 1.5);
 
-      // Grille surround (chrome) + slats at the front edge
-      chrome(g, w - 3 - Math.round(hoodW * 0.14), by + Math.round(bodyH * 0.08),
-        Math.round(hoodW * 0.14), bodyH - Math.round(bodyH * 0.16));
+      // Front grille: thin chrome strip along the front edge (top-down)
+      chrome(g, w - 2.5, by + Math.round(bodyH * 0.1), 2.5, bodyH - Math.round(bodyH * 0.2));
       g.fillStyle(0x000000, 0.4);
       const slatY0 = by + Math.round(bodyH * 0.16);
       const slatSpan = bodyH - Math.round(bodyH * 0.32);
       for (let i = 0; i < 5; i++) {
-        g.fillRect(w - 3 - Math.round(hoodW * 0.12), slatY0 + (i * slatSpan) / 4,
-          Math.max(1, Math.round(hoodW * 0.1) - 1), 1.5);
+        g.fillRect(w - 4.5, slatY0 + (i * slatSpan) / 4, 1.5, 1);
       }
 
-      // Headlights
-      headlight(g, w - 3, by + Math.round(bodyH * 0.16),
-        Math.max(2, Math.round(w * 0.018)));
-      headlight(g, w - 3, by + bodyH - Math.round(bodyH * 0.16),
-        Math.max(2, Math.round(w * 0.018)));
+      // Headlights (inside the front grille strip)
+      headlight(g, w - 4, by + Math.round(bodyH * 0.18),
+        Math.max(1.8, Math.round(w * 0.014)));
+      headlight(g, w - 4, by + bodyH - Math.round(bodyH * 0.18),
+        Math.max(1.8, Math.round(w * 0.014)));
 
       // Air deflector between the cab and the hood
       g.fillStyle(shade(base, -0.45), 0.9);
       g.fillTriangle(hoodX, by + 2, hoodX, by + bodyH - 2, hoodX - 5, cy);
 
       // Cab
-      bodyPanel(g, cabX, by, cabW, bodyH, 6, base);
+      bodyPanel(g, cabX, by, cabW, bodyH, 6, base, TOP_DOWN_PANEL);
       // Windshield (vertical band at the front of the cab)
       const wsW = Math.round(cabW * 0.17);
       const wsX = hoodX - wsW - Math.round(cabW * 0.05);
@@ -124,31 +139,26 @@ export function generateVehicles(scene) {
       g.fillCircle(wsX - Math.round(cabW * 0.1), by + Math.round(bodyH * 0.14), 1.2);
       g.fillCircle(wsX - Math.round(cabW * 0.1), cy, 1.2);
       g.fillCircle(wsX - Math.round(cabW * 0.1), by + bodyH - Math.round(bodyH * 0.14), 1.2);
-      // Mirrors
-      g.lineStyle(1.5, 0x14181f, 0.9);
-      g.lineBetween(hoodX - 4, by, hoodX - 1, by - 4);
-      g.lineBetween(hoodX - 4, by + bodyH, hoodX - 1, by + bodyH + 4);
+      // Mirrors — small nubs at the cab side edges
       g.fillStyle(0x14181f);
-      g.fillRect(hoodX - 6, by - 6, 5, 3);
-      g.fillRect(hoodX - 6, by + bodyH + 3, 5, 3);
-      // Dual chrome exhaust stacks (both sides of the cab)
-      chrome(g, by - 2, cabX + Math.round(cabW * 0.3),
-        Math.max(3, Math.round(bodyH * 0.05)), Math.round(cabW * 0.45), true);
-      chrome(g, by + bodyH - 1, cabX + Math.round(cabW * 0.3),
-        Math.max(3, Math.round(bodyH * 0.05)), Math.round(cabW * 0.45), true);
-      // Fuel tanks (chrome, behind the drive axle)
-      chrome(g, cabX + Math.round(cabW * 0.1), by + Math.round(bodyH * 0.16),
-        Math.round(cabW * 0.2), Math.round(bodyH * 0.2));
-      chrome(g, cabX + Math.round(cabW * 0.1), by + bodyH - Math.round(bodyH * 0.36),
-        Math.round(cabW * 0.2), Math.round(bodyH * 0.2));
+      g.fillRect(hoodX - 3, by - 2, 3, 2.5);
+      g.fillRect(hoodX - 3, by + bodyH - 0.5, 3, 2.5);
+      // Dual chrome exhaust stacks — short stubs hugging the cab sides
+      const exX = cabX + Math.round(cabW * 0.55);
+      chrome(g, exX, by - 2, 6, 4.5);
+      chrome(g, exX, by + bodyH - 2.5, 6, 4.5);
+      // Fuel tanks — slim chrome tanks along the cab sides, behind the drive axle
+      const ftX = cabX + Math.round(cabW * 0.08);
+      const ftW = Math.round(cabW * 0.18);
+      chrome(g, ftX, by + 1, ftW, 2.5);
+      chrome(g, ftX, by + bodyH - 3.5, ftW, 2.5);
       // Taillights
       taillight(g, cabX + 1, by + Math.round(bodyH * 0.18),
-        Math.max(1.8, Math.round(w * 0.014)));
+        Math.max(1.5, Math.round(w * 0.012)));
       taillight(g, cabX + 1, by + bodyH - Math.round(bodyH * 0.18),
-        Math.max(1.8, Math.round(w * 0.014)));
-      // Rear bumper (chrome)
-      chrome(g, cabX - 2 - Math.round(w * 0.03), by + Math.round(bodyH * 0.08),
-        Math.max(2, Math.round(w * 0.03)), bodyH - Math.round(bodyH * 0.16), true);
+        Math.max(1.5, Math.round(w * 0.012)));
+      // Rear bumper — thin chrome strip along the rear edge
+      chrome(g, cabX - 1.5, by + Math.round(bodyH * 0.12), 2, bodyH - Math.round(bodyH * 0.24));
     };
   }
 
@@ -168,27 +178,30 @@ export function generateVehicles(scene) {
       g.fillStyle(0x000000, 0.22);
       g.fillEllipse(cx, h / 2 + 2, bodyW - 2, bodyH + 6);
 
-      // Tires — tandem axles toward the rear (left), both long sides
+      // Tires — tandem axles toward the rear (left), both long sides.
+      // Long axis along the vehicle; peek ~3px past the body sides.
       const tw = Math.max(12, Math.round(w * 0.13));
       const th = Math.max(6, Math.round(h * 0.16));
       const ax1 = 14;
       const ax2 = Math.round(14 + tw * 0.9);
-      tire(g, ax1 - Math.round(tw / 2), 0, tw, th);
-      tire(g, ax2 - Math.round(tw / 2), 0, tw, th);
-      tire(g, ax1 - Math.round(tw / 2), h - th, tw, th);
-      tire(g, ax2 - Math.round(tw / 2), h - th, tw, th);
+      const topY = 5 - Math.round(th * 0.4);
+      const botY = h - 5 - th + Math.round(th * 0.4);
+      tire(g, ax1 - Math.round(tw / 2), topY, tw, th);
+      tire(g, ax2 - Math.round(tw / 2), topY, tw, th);
+      tire(g, ax1 - Math.round(tw / 2), botY, tw, th);
+      tire(g, ax2 - Math.round(tw / 2), botY, tw, th);
 
       // Body
-      bodyPanel(g, bodyX, bodyY, bodyW, bodyH, 4, base);
+      bodyPanel(g, bodyX, bodyY, bodyW, bodyH, 4, base, TOP_DOWN_PANEL);
       // Corrugation ribs (perpendicular to the long axis)
       ribs(g, bodyX, bodyY, bodyW, bodyH, Math.max(8, Math.round(bodyW / 12)), 0x000000, 0.14);
-      // Roof seam (center line along the length)
-      g.fillStyle(0x000000, 0.12);
+      // Roof seam (faint panel line along the length)
+      g.fillStyle(0x000000, 0.06);
       g.fillRect(bodyX + 2, h / 2, bodyW - 4, 1.5);
 
-      // Landing gear (front, right)
-      chrome(g, w - 14, h / 2 - 7, 4, 5, true);
-      chrome(g, w - 14, h / 2 + 2, 4, 5, true);
+      // Landing gear (front, right) — tucked under the body sides
+      chrome(g, w - 14, 4, 4, 4);
+      chrome(g, w - 14, h - 8, 4, 4);
       // Fifth-wheel hitch plate
       g.fillStyle(0x2a2f38);
       g.fillRoundedRect(w - 12, h / 2 - 5, 10, 10, 2);
@@ -207,8 +220,8 @@ export function generateVehicles(scene) {
 
       // Mudflaps behind the rear axle
       g.fillStyle(0x14181f);
-      g.fillRect(ax1 - Math.round(tw / 2) - 1, 0, tw + 2, 3);
-      g.fillRect(ax1 - Math.round(tw / 2) - 1, h - 3, tw + 2, 3);
+      g.fillRect(ax1 - Math.round(tw / 2) - 1, 2, tw + 2, 3);
+      g.fillRect(ax1 - Math.round(tw / 2) - 1, h - 5, tw + 2, 3);
     };
   }
 
@@ -218,15 +231,17 @@ export function generateVehicles(scene) {
       const cy = h / 2;
       // Shadow
       dropShadow(g, 2, h * 0.16, w - 4, h * 0.68, 8);
-      // Tires — front & rear axles, both sides
-      const ax = Math.max(5, h * 0.18);
-      const ac = Math.max(8, w * 0.16);
-      tire(g, w * 0.05, h * 0.05, ax, ac);
-      tire(g, w * 0.05, h - h * 0.05 - ac, ax, ac);
-      tire(g, w - w * 0.05 - ax, h * 0.05, ax, ac);
-      tire(g, w - w * 0.05 - ax, h - h * 0.05 - ac, ax, ac);
+      // Tires — front & rear axles, both sides (long axis along the vehicle)
+      const ax = Math.max(8, Math.round(w * 0.16));
+      const ac = Math.max(4, Math.round(h * 0.12));
+      const topY = h * 0.13 - Math.round(ac * 0.55);
+      const botY = h - h * 0.13 - ac + Math.round(ac * 0.55);
+      tire(g, w * 0.05, topY, ax, ac);
+      tire(g, w * 0.05, botY, ax, ac);
+      tire(g, w - w * 0.05 - ax, topY, ax, ac);
+      tire(g, w - w * 0.05 - ax, botY, ax, ac);
       // Body
-      bodyPanel(g, 1, h * 0.13, w - 2, h * 0.74, Math.min(10, w * 0.28), base);
+      bodyPanel(g, 1, h * 0.13, w - 2, h * 0.74, Math.min(10, w * 0.28), base, TOP_DOWN_PANEL);
       // Hood seam
       g.fillStyle(0x000000, 0.18);
       g.fillRect(w - w * 0.16, cy - 1, w * 0.13, 2);
@@ -240,10 +255,10 @@ export function generateVehicles(scene) {
       // Rear window
       glass(g, w * 0.26, h * 0.26, w * 0.12, h * 0.48, 2);
       // Headlights / taillights
-      headlight(g, w - 2, h * 0.3, Math.max(1.5, w * 0.028));
-      headlight(g, w - 2, h * 0.7, Math.max(1.5, w * 0.028));
-      taillight(g, 2, h * 0.28, Math.max(1.3, w * 0.024));
-      taillight(g, 2, h * 0.72, Math.max(1.3, w * 0.024));
+      headlight(g, w - 2.5, h * 0.3, Math.max(1.4, w * 0.022));
+      headlight(g, w - 2.5, h * 0.7, Math.max(1.4, w * 0.022));
+      taillight(g, 1.5, h * 0.28, Math.max(1.2, w * 0.02));
+      taillight(g, 1.5, h * 0.72, Math.max(1.2, w * 0.02));
     };
   }
 
@@ -357,13 +372,13 @@ export function generateVehicles(scene) {
   makeTexture('tanker', 110, 55, (g) => {
     // Shadow
     dropShadow(g, 8, 5, 100, 45, 8);
-    // Tires — front axle under the cab, rear axle under the tank
-    tire(g, 14, 2, 8, 16);
-    tire(g, 14, 37, 8, 16);
-    tire(g, 90, 2, 8, 16);
-    tire(g, 90, 37, 8, 16);
+    // Tires — front axle under the cab, rear axle under the tank (horizontal)
+    tire(g, 12, 8, 12, 6);
+    tire(g, 12, 41, 12, 6);
+    tire(g, 92, 2, 12, 6);
+    tire(g, 92, 47, 12, 6);
     // Cab (front, right)
-    bodyPanel(g, 88, 5, 20, 45, 5, 0x2A6FD8);
+    bodyPanel(g, 88, 5, 20, 45, 5, 0x2A6FD8, TOP_DOWN_PANEL);
     glass(g, 90, 8, 6, 39, 2);
     chrome(g, 106, 7, 2, 41);
     headlight(g, 107, 12, 2);
@@ -398,9 +413,9 @@ export function generateVehicles(scene) {
     // Shadow
     g.fillStyle(0x000000, 0.25);
     g.fillEllipse(cx, cy + 1, 30, 14);
-    // Tires (rear & front)
-    tire(g, 0, cy - 5, 5, 10);
-    tire(g, 30, cy - 5, 5, 10);
+    // Tires (rear & front) — horizontal, peeking past the frame
+    tire(g, 0, cy - 2, 7, 5);
+    tire(g, 28, cy - 2, 7, 5);
     // Frame
     g.fillStyle(0x14181f);
     g.fillRoundedRect(cx - 6, cy - 6, 12, 12, 3);
@@ -449,18 +464,18 @@ export function generateVehicles(scene) {
   makeTexture('firetruck', 70, 40, (g) => {
     dropShadow(g, 3, 3, 64, 34, 7);
     // Tires
-    tire(g, 4, 4, 12, 7);
-    tire(g, 4, 29, 12, 7);
-    tire(g, 54, 4, 12, 7);
-    tire(g, 54, 29, 12, 7);
+    tire(g, 4, 8, 12, 7);
+    tire(g, 4, 33, 12, 7);
+    tire(g, 55, 2, 12, 7);
+    tire(g, 55, 31, 12, 7);
     // Cab (front, right)
-    bodyPanel(g, 57, 1, 12, 38, 4, 0xD8302A);
-    glass(g, 59, 3, 5, 34, 2);
-    chrome(g, 68, 3, 2, 34);
-    headlight(g, 67, 8, 1.8);
-    headlight(g, 67, 32, 1.8);
+    bodyPanel(g, 57, 4, 12, 32, 4, 0xD8302A, TOP_DOWN_PANEL);
+    glass(g, 59, 6, 5, 28, 2);
+    chrome(g, 68, 6, 2, 28);
+    headlight(g, 67, 10, 2);
+    headlight(g, 67, 30, 2);
     // Body
-    bodyPanel(g, 1, 12, 56, 24, 4, 0xE04038);
+    bodyPanel(g, 1, 12, 56, 24, 4, 0xE04038, TOP_DOWN_PANEL);
     // Ladder (two rails + rungs)
     chrome(g, 14, 14, 2, 20, true);
     chrome(g, 54, 14, 2, 20, true);
@@ -483,12 +498,12 @@ export function generateVehicles(scene) {
   makeTexture('pickup', 65, 35, (g) => {
     dropShadow(g, 2, 2, 61, 31, 7);
     // Tires
-    tire(g, 4, 2, 11, 6);
-    tire(g, 4, 27, 11, 6);
-    tire(g, 50, 2, 11, 6);
-    tire(g, 50, 27, 11, 6);
+    tire(g, 4, 0, 11, 6);
+    tire(g, 4, 29, 11, 6);
+    tire(g, 50, 0, 11, 6);
+    tire(g, 50, 29, 11, 6);
     // Body
-    bodyPanel(g, 1, 2, 63, 31, 6, 0xB8B4A8);
+    bodyPanel(g, 1, 2, 63, 31, 6, 0xB8B4A8, TOP_DOWN_PANEL);
     // Cab windshield
     glass(g, 48, 5, 6, 25, 2);
     // Bed (rear)
@@ -511,12 +526,12 @@ export function generateVehicles(scene) {
   makeTexture('sports_low', 55, 28, (g) => {
     dropShadow(g, 2, 2, 51, 24, 6);
     // Tires (wide)
-    tire(g, 3, 1, 12, 5);
-    tire(g, 3, 22, 12, 5);
-    tire(g, 40, 1, 12, 5);
-    tire(g, 40, 22, 12, 5);
+    tire(g, 3, 0, 12, 5);
+    tire(g, 3, 23, 12, 5);
+    tire(g, 40, 0, 12, 5);
+    tire(g, 40, 23, 12, 5);
     // Sleek body
-    bodyPanel(g, 10, 1, 35, 26, 8, 0x3A3F4A);
+    bodyPanel(g, 10, 1, 35, 26, 8, 0x3A3F4A, TOP_DOWN_PANEL);
     // Raked windshield
     glass(g, 30, 5, 6, 18, 3);
     // Roof
@@ -540,12 +555,12 @@ export function generateVehicles(scene) {
   makeTexture('bus', 85, 40, (g) => {
     dropShadow(g, 3, 3, 79, 34, 6);
     // Tires
-    tire(g, 5, 3, 13, 7);
-    tire(g, 5, 30, 13, 7);
-    tire(g, 67, 3, 13, 7);
-    tire(g, 67, 30, 13, 7);
+    tire(g, 5, 0, 13, 7);
+    tire(g, 5, 33, 13, 7);
+    tire(g, 67, 0, 13, 7);
+    tire(g, 67, 33, 13, 7);
     // Body
-    bodyPanel(g, 12, 1, 61, 38, 5, 0xE8B81E);
+    bodyPanel(g, 12, 1, 61, 38, 5, 0xE8B81E, TOP_DOWN_PANEL);
     // Windshield (front, right)
     glass(g, 69, 3, 7, 34, 2);
     // Roof
@@ -634,11 +649,11 @@ export function generateVehicles(scene) {
     // Shadow
     dropShadow(g, 4, 3, 52, 29, 3);
     // Body
-    bodyPanel(g, 3, 2, 54, 31, 2, 0xC8452E);
+    bodyPanel(g, 3, 2, 54, 31, 2, 0xC8452E, TOP_DOWN_PANEL);
     // Corrugation ribs
     ribs(g, 3, 2, 54, 31, 7, 0x000000, 0.2);
     // Roof seam
-    g.fillStyle(0x000000, 0.12);
+    g.fillStyle(0x000000, 0.06);
     g.fillRect(5, 17, 50, 1.5);
     // Corner posts
     g.fillStyle(0x8E2620);
