@@ -319,15 +319,14 @@ export default class GameScene extends Phaser.Scene {
   updateHeadlights() {
     if (!this.player || !this.player.active) return;
     const x = this.player.x;
-    const y = this.player.y - 40;
-    this.headlights.setPosition(x, y - 40);
+    const frontY = this.player.y - this.player.displayWidth / 2; // cab front (top of sprite after -90°)
+    this.headlights.setPosition(x, frontY - 45);
     
     // Update volumetric beams
     if (this.headlightBeamVolL && this.headlightBeamVolR) {
-      this.headlightBeamVolL.setPosition(x - 18, y - 120);
-      this.headlightBeamVolL.setRotation(Phaser.Math.DegToRad(-90));
-      this.headlightBeamVolR.setPosition(x + 18, y - 120);
-      this.headlightBeamVolR.setRotation(Phaser.Math.DegToRad(-90));
+      // Flipped volumetric_cone texture + origin (0.5, 1): beam projects NORTH
+      this.headlightBeamVolL.setPosition(x - 18, frontY);
+      this.headlightBeamVolR.setPosition(x + 18, frontY);
       // Pulse slightly
       const pulse = 0.9 + Math.sin(this.time.now / 300) * 0.1;
       this.headlightBeamVolL.setAlpha(0.15 * pulse);
@@ -337,11 +336,11 @@ export default class GameScene extends Phaser.Scene {
     // Left headlight beam forward (graphics fallback)
     this.headlightBeamL.clear();
     this.headlightBeamL.fillStyle(0xffffcc, 0.08);
-    this.headlightBeamL.fillTriangle(x - 18, y, x - 45, y - 110, x - 6, y - 110);
+    this.headlightBeamL.fillTriangle(x - 18, frontY, x - 45, frontY - 110, x - 6, frontY - 110);
     // Right headlight beam forward
     this.headlightBeamR.clear();
     this.headlightBeamR.fillStyle(0xffffcc, 0.08);
-    this.headlightBeamR.fillTriangle(x + 18, y, x + 6, y - 110, x + 45, y - 110);
+    this.headlightBeamR.fillTriangle(x + 18, frontY, x + 6, frontY - 110, x + 45, frontY - 110);
   }
 
   generateDailyGoals() {
@@ -463,7 +462,7 @@ export default class GameScene extends Phaser.Scene {
       this.speed = Math.min(this.maxSpeed + 180, this.speed + 80);
       this.flames.emitting = true;
       this.nitroFlames.emitting = true;
-      this.nitroFlames.setPosition(this.trailer.x, this.trailer.y + 12);
+      this.nitroFlames.setPosition(this.trailer.x, this.trailer.y + this.trailer.displayWidth / 2);
     } else {
       this.flames.emitting = false;
       this.nitroFlames.emitting = false;
@@ -476,7 +475,19 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.trailer.x = Phaser.Math.Linear(this.trailer.x, this.player.x, 0.18);
-    this.trailer.y = this.player.y + 58;
+    // Hitch: trailer front (top after -90°) meets the truck's rear (bottom).
+    // Visual height = displayWidth since both sprites are rotated -90°.
+    this.trailer.y = this.player.y + this.player.displayWidth / 2 + this.trailer.displayWidth / 2 - 2;
+    const hasTrailer = this.trailer.visible;
+    const exhaustY = hasTrailer
+      ? this.trailer.y + this.trailer.displayWidth / 2
+      : this.player.y + this.player.displayWidth / 2;
+    // Wheel anchor: trailer tandem axles (or the pickup's rear axle).
+    const wheelX = hasTrailer ? this.trailer.displayHeight * 0.38 : this.player.displayHeight * 0.4;
+    const wheelY = hasTrailer
+      ? this.trailer.y + this.trailer.displayWidth * 0.31
+      : this.player.y + this.player.displayWidth * 0.35;
+    const wheelCX = hasTrailer ? this.trailer.x : this.player.x;
 
     // Realistic vehicle steering lean & trailer articulation
     const turnVel = this.player.body ? this.player.body.velocity.x : 0;
@@ -487,10 +498,10 @@ export default class GameScene extends Phaser.Scene {
     const trailerArtic = Phaser.Math.Clamp(trailerDx * 0.75, -18, 18);
     this.trailer.setAngle(-90 + trailerArtic);
 
-    this.exhaust.setPosition(this.trailer.x, this.trailer.y + 22);
-    this.exhaust2.setPosition(this.trailer.x, this.trailer.y + 26);
-    this.heatShimmer.setPosition(this.trailer.x, this.trailer.y + 18);
-    this.flames.setPosition(this.trailer.x, this.trailer.y + 18);
+    this.exhaust.setPosition(this.trailer.x, exhaustY + 2);
+    this.exhaust2.setPosition(this.trailer.x, exhaustY + 6);
+    this.heatShimmer.setPosition(this.trailer.x, exhaustY + 2);
+    this.flames.setPosition(this.trailer.x, exhaustY);
     this.updateHeadlights();
 
     // Tire smoke & road spray - emit when accelerating hard or turning
@@ -501,16 +512,14 @@ export default class GameScene extends Phaser.Scene {
     if (isAccelerating || (isTurning && this.speed > 150)) {
       this.tireSmokeL.emitting = true;
       this.tireSmokeR.emitting = true;
-      // Position at rear wheels
-      const trailerX = this.trailer.x;
-      const trailerY = this.trailer.y + 30;
-      this.tireSmokeL.setPosition(trailerX - 20, trailerY);
-      this.tireSmokeR.setPosition(trailerX + 20, trailerY);
+      // Position at rear wheels (wheel anchor computed above)
+      this.tireSmokeL.setPosition(wheelCX - wheelX, wheelY);
+      this.tireSmokeR.setPosition(wheelCX + wheelX, wheelY);
       
       // ENHANCED: More tire smoke particles for visibility
       if (Math.random() < 0.3) {
-        this.collision.emitRadial(trailerX - 20, trailerY, 'tire_smoke', 1, { speed: { min: 20, max: 60 }, speedY: { min: 10, max: 40 }, scale: { start: 1, end: 1.5 }, alpha: { start: 0.5, end: 0 }, gravityY: 30, blendMode: 'NORMAL' });
-        this.collision.emitRadial(trailerX + 20, trailerY, 'tire_smoke', 1, { speed: { min: 20, max: 60 }, speedY: { min: 10, max: 40 }, scale: { start: 1, end: 1.5 }, alpha: { start: 0.5, end: 0 }, gravityY: 30, blendMode: 'NORMAL' });
+        this.collision.emitRadial(wheelCX - wheelX, wheelY, 'tire_smoke', 1, { speed: { min: 20, max: 60 }, speedY: { min: 10, max: 40 }, scale: { start: 1, end: 1.5 }, alpha: { start: 0.5, end: 0 }, gravityY: 30, blendMode: 'NORMAL' });
+        this.collision.emitRadial(wheelCX + wheelX, wheelY, 'tire_smoke', 1, { speed: { min: 20, max: 60 }, speedY: { min: 10, max: 40 }, scale: { start: 1, end: 1.5 }, alpha: { start: 0.5, end: 0 }, gravityY: 30, blendMode: 'NORMAL' });
       }
     } else {
       this.tireSmokeL.emitting = false;
@@ -521,15 +530,13 @@ export default class GameScene extends Phaser.Scene {
     if (isWet && this.speed > 100) {
       this.roadSprayL.emitting = true;
       this.roadSprayR.emitting = true;
-      const trailerX = this.trailer.x;
-      const trailerY = this.trailer.y + 30;
-      this.roadSprayL.setPosition(trailerX - 20, trailerY);
-      this.roadSprayR.setPosition(trailerX + 20, trailerY);
+      this.roadSprayL.setPosition(wheelCX - wheelX, wheelY);
+      this.roadSprayR.setPosition(wheelCX + wheelX, wheelY);
       
       // ENHANCED: More road spray
       if (Math.random() < 0.2) {
-        this.collision.emitRadial(trailerX - 20, trailerY, 'puddle_ripple', 1, { speed: { min: 10, max: 30 }, speedY: { min: 50, max: 100 }, scale: { start: 0.8, end: 0 }, alpha: { start: 0.8, end: 0 }, gravityY: 100, blendMode: 'NORMAL', tint: 0xAADDFF });
-        this.collision.emitRadial(trailerX + 20, trailerY, 'puddle_ripple', 1, { speed: { min: 10, max: 30 }, speedY: { min: 50, max: 100 }, scale: { start: 0.8, end: 0 }, alpha: { start: 0.8, end: 0 }, gravityY: 100, blendMode: 'NORMAL', tint: 0xAADDFF });
+        this.collision.emitRadial(wheelCX - wheelX, wheelY, 'puddle_ripple', 1, { speed: { min: 10, max: 30 }, speedY: { min: 50, max: 100 }, scale: { start: 0.8, end: 0 }, alpha: { start: 0.8, end: 0 }, gravityY: 100, blendMode: 'NORMAL', tint: 0xAADDFF });
+        this.collision.emitRadial(wheelCX + wheelX, wheelY, 'puddle_ripple', 1, { speed: { min: 10, max: 30 }, speedY: { min: 50, max: 100 }, scale: { start: 0.8, end: 0 }, alpha: { start: 0.8, end: 0 }, gravityY: 100, blendMode: 'NORMAL', tint: 0xAADDFF });
       }
     } else {
       this.roadSprayL.emitting = false;
@@ -625,10 +632,11 @@ export default class GameScene extends Phaser.Scene {
         height: th * 0.8 
       };
       
-      // Update exhaust position based on new trailer size
-      this.exhaust.setPosition(this.trailer.x, this.trailer.y + th * 0.35);
-      this.exhaust2.setPosition(this.trailer.x, this.trailer.y + th * 0.45);
-      this.flames.setPosition(this.trailer.x, this.trailer.y + th * 0.3);
+      // Update exhaust position at the trailer's rear (visual height = displayWidth)
+      const trailerRearY = this.trailer.y + this.trailer.displayWidth / 2;
+      this.exhaust.setPosition(this.trailer.x, trailerRearY + 2);
+      this.exhaust2.setPosition(this.trailer.x, trailerRearY + 6);
+      this.flames.setPosition(this.trailer.x, trailerRearY);
     } else {
       // No trailer for pickup
       this.trailer.setVisible(false);
@@ -636,8 +644,7 @@ export default class GameScene extends Phaser.Scene {
     }
     
     // Update headlights position - at cab front (top of sprite at -90 deg)
-    const headlightYOffset = this.player.body.offset.y + this.player.body.height / 2;
-    this.headlights.setPosition(this.player.x, this.player.y + headlightYOffset);
+    this.updateHeadlights();
     
     // Flash upgrade banner
     this.hud.flashBanner(checkpoint.label + ' UNLOCKED!');

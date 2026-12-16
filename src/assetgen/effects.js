@@ -322,24 +322,26 @@ export function generateEffects(scene) {
   });
 
   // =========================================================================
-  // 16. VOLUMETRIC CONE (60x120) — headlight beam, bright at top (y=0)
+  // 16. VOLUMETRIC CONE (60x120) — headlight beam, bright at the BOTTOM
+  //     (y=120). Placed with origin (0.5, 1) so it projects NORTH (up) from
+  //     the truck's front.
   // =========================================================================
   makeTexture('volumetric_cone', 60, 120, (g) => {
-    // Stacked bands: narrow+bright at the source, wide+dim in the distance
+    // Stacked bands: narrow+bright at the source (bottom), wide+dim far away
     const bands = 16;
     for (let i = 0; i < bands; i++) {
-      const t = i / bands;
-      const y = t * 120;
+      const t = i / bands; // 0 = source (bottom), 1 = far (top)
+      const y = 120 - (i + 1) * (120 / bands);
       const bh = 120 / bands + 1;
       const halfW = 6 + t * 24;
       g.fillStyle(0xfff3c4, 0.16 * (1 - t) + 0.01);
       g.fillRect(30 - halfW, y, halfW * 2, bh);
     }
-    // Hot core near the source
+    // Hot core near the source (bottom)
     g.fillStyle(0xffffff, 0.35);
-    g.fillRect(24, 0, 12, 30);
+    g.fillRect(24, 90, 12, 30);
     g.fillStyle(0xfff8e1, 0.25);
-    g.fillRect(22, 0, 16, 50);
+    g.fillRect(22, 70, 16, 50);
   });
 
   // =========================================================================

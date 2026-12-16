@@ -39,21 +39,34 @@ export function dropShadow(g, x, y, w, h, r, opts = {}) {
 /**
  * Dimensional body panel: base color with a light top band, a dark bottom
  * band, side edge shading, a specular top line and a dark outline.
+ *
+ * The bands run along the panel's HEIGHT (y). Side-view vehicles use the
+ * defaults (strong top-lit / bottom-shaded split, correct for a 3D box).
+ * Top-down vehicles pass a gentle preset (see TOP_DOWN_PANEL in
+ * vehicles.js): after the -90° rotation the texture's top edge faces
+ * screen-left (lit side) and its bottom edge faces screen-right (shadow
+ * side), so the bands become thin edge shading and flat roofs read as one
+ * mostly-uniform surface instead of a bright half / dark half split.
  */
 export function bodyPanel(g, x, y, w, h, r, base, opts = {}) {
   const outline = opts.outline ?? 0x0b0e13;
   const outlineAlpha = opts.outlineAlpha ?? 0.85;
   const topBand = opts.topBand ?? 0.4;
   const botBand = opts.botBand ?? 0.42;
+  const topLight = opts.topLight ?? 0.3;
+  const botDark = opts.botDark ?? -0.52;
+  const topAlpha = opts.topAlpha ?? 0.9;
+  const botAlpha = opts.botAlpha ?? 0.85;
+  const baseDark = opts.baseDark ?? -0.12;
 
   // base
-  g.fillStyle(shade(base, -0.12));
+  g.fillStyle(shade(base, baseDark));
   g.fillRoundedRect(x, y, w, h, r);
   // bottom shade band
-  g.fillStyle(shade(base, -0.52), 0.85);
+  g.fillStyle(shade(base, botDark), botAlpha);
   g.fillRect(x + 1, y + h * (1 - botBand), w - 2, h * botBand - 1);
   // top light band
-  g.fillStyle(shade(base, 0.3), 0.9);
+  g.fillStyle(shade(base, topLight), topAlpha);
   g.fillRect(x + 1, y + 1, w - 2, h * topBand);
   // mid blend
   g.fillStyle(shade(base, 0.02), 0.5);
@@ -101,9 +114,10 @@ export function tire(g, x, y, w, h) {
   g.fillRoundedRect(x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1));
   g.fillStyle(0x141820);
   g.fillRect(x + 2, y + h * 0.35, w - 4, h * 0.3);
+  // Tread grooves run across the tread (perpendicular to the axle)
   g.fillStyle(0x05070a, 0.9);
   for (let tx = x + 2; tx < x + w - 2; tx += 3) {
-    g.fillRect(tx, y + h * 0.42, 1, h * 0.16);
+    g.fillRect(tx, y + 1, 1, h - 2);
   }
 }
 
@@ -187,7 +201,10 @@ export function glow(g, cx, cy, r, color, alpha = 0.35) {
 
 /** Headlight for a top-down vehicle front. */
 export function headlight(g, x, y, r = 2.5) {
-  glow(g, x, y, r * 2.2, 0xfff3c4, 0.5);
+  // Dark lamp housing, then a tight warm halo, then a crisp lens.
+  g.fillStyle(0x11141a, 0.9);
+  g.fillCircle(x, y, r + 1);
+  glow(g, x, y, r * 1.7, 0xfff3c4, 0.38);
   g.fillStyle(0xfff8e1);
   g.fillCircle(x, y, r);
   g.fillStyle(0xffffff);
@@ -196,7 +213,10 @@ export function headlight(g, x, y, r = 2.5) {
 
 /** Taillight. */
 export function taillight(g, x, y, r = 2) {
-  glow(g, x, y, r * 2, 0xff3b30, 0.4);
+  // Dark housing + tight red halo so the lamp reads as a fixture, not a smear.
+  g.fillStyle(0x11141a, 0.9);
+  g.fillCircle(x, y, r + 1);
+  glow(g, x, y, r * 1.5, 0xff3b30, 0.32);
   g.fillStyle(0xd81e10);
   g.fillCircle(x, y, r);
   g.fillStyle(0xff8a75);
