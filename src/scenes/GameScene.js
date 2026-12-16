@@ -144,6 +144,9 @@ export default class GameScene extends Phaser.Scene {
 
     // Textured asphalt (seamless 400x600 tile; lane dashes drawn below)
     this.road = this.add.tileSprite(W / 2, H / 2, ROAD_W, H + 40, 'road_game').setDepth(1);
+    // Texture px per screen px: the 600px-tall texture is displayed at (H+40)px,
+    // so scrolling the surface by S screen px means S*roadTexScale texture px.
+    this.roadTexScale = this.textures.get('road_game').height / this.road.height;
     this.shoulderL = this.add.rectangle(ROAD_LEFT - 18, H / 2, 28, H + 40, 0x3a3f46).setDepth(1);
     this.shoulderR = this.add.rectangle(ROAD_RIGHT + 18, H / 2, 28, H + 40, 0x3a3f46).setDepth(1);
 
@@ -806,8 +809,11 @@ export default class GameScene extends Phaser.Scene {
   }
 
   scrollWorld(dt) {
-    const dy = this.speed * dt * 0.85;
-    this.road.tilePositionY += dy;
+    const dy = this.speed * dt;
+    // Decreasing tilePositionY scrolls the texture content DOWN the screen, so the
+    // baked-in asphalt detail (speckles, cracks, oil stains, manhole cap) travels
+    // with the lane marks at the player's ground speed instead of sliding against them.
+    this.road.tilePositionY -= dy * this.roadTexScale;
     const wrap = (obj, h) => {
       obj.y += dy;
       if (obj.y > H + h) obj.y -= h * 4;

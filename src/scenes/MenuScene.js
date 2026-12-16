@@ -18,7 +18,7 @@ export default class MenuScene extends Phaser.Scene {
     this.roadTiles = [];
     const roadWidth = 260;
     const roadX = width / 2;
-    const tileH = 64;
+    const tileH = 600;
     const numTiles = Math.ceil(height / tileH) + 2;
 
     for (let i = 0; i < numTiles; i++) {
@@ -30,13 +30,17 @@ export default class MenuScene extends Phaser.Scene {
     this.roadScrollSpeed = 120;
     this.roadTileH = tileH;
 
-    // Road lane markings
+    // Road lane markings — own 64px spacing, decoupled from the 600px tiles
+    // so the center dashes stay dense (a 600px tileH would space them 600px).
+    const markSpacing = 64;
+    const numMarks = Math.ceil(height / markSpacing) + 2;
     this.laneMarks = [];
-    for (let i = 0; i < numTiles; i++) {
-      const mark = this.add.rectangle(roadX, i * tileH, 4, 30, 0xffff00, 0.7);
+    for (let i = 0; i < numMarks; i++) {
+      const mark = this.add.rectangle(roadX, i * markSpacing, 4, 30, 0xffff00, 0.7);
       mark.setDepth(1);
       this.laneMarks.push(mark);
     }
+    this.laneMarkSpacing = markSpacing;
 
     // Side scenery (buildings)
     this.sceneryLeft = [];
@@ -443,8 +447,8 @@ export default class MenuScene extends Phaser.Scene {
     // Scroll lane marks
     for (const mark of this.laneMarks) {
       mark.y += this.roadScrollSpeed * dt;
-      if (mark.y > this.cameras.main.height + this.roadTileH) {
-        mark.y -= this.laneMarks.length * this.roadTileH;
+      if (mark.y > this.cameras.main.height + this.laneMarkSpacing) {
+        mark.y -= this.laneMarks.length * this.laneMarkSpacing;
       }
     }
 

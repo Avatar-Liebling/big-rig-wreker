@@ -80,10 +80,18 @@ function asphalt(g, x, y, w, h, seed, wearXs) {
   const rng = makeRng(seed);
   g.fillStyle(0x2a2e34);
   g.fillRect(x, y, w, h);
-  // broad tonal patches
+  // broad tonal patches (dark potholes only — light pools removed)
   for (let i = 0; i < 14; i++) {
-    g.fillStyle(rng() > 0.5 ? 0x000000 : 0xffffff, 0.02 + rng() * 0.03);
-    g.fillEllipse(x + rng() * w, y + rng() * h, 40 + rng() * 90, 20 + rng() * 60);
+    const isLight = rng() > 0.5;
+    const a = 0.02 + rng() * 0.03;
+    const px = x + rng() * w;
+    const py = y + rng() * h;
+    const pw = 40 + rng() * 90;
+    const ph = 20 + rng() * 60;
+    if (!isLight) {
+      g.fillStyle(0x000000, a);
+      g.fillEllipse(px, py, pw, ph);
+    }
   }
   // tire-wear streaks under lane centers
   for (const wx of wearXs) {
@@ -93,14 +101,14 @@ function asphalt(g, x, y, w, h, seed, wearXs) {
     g.fillRect(x + wx - 5, y, 10, h);
   }
   speckle(g, x, y + 2, w, h - 4, 320, rng, [0x000000, 0xffffff, 0x9aa3b2], 0.03, 0.09);
-  // cracks + oil + manhole (safe band)
+  // cracks + oil + manhole (positions proportional to h so short tiles work)
   for (let i = 0; i < 4; i++) {
-    crack(g, x + 30 + rng() * (w - 60), 20 + rng() * (h - 120),
+    crack(g, x + 30 + rng() * (w - 60), h * 0.1 + rng() * (h * 0.8),
       24 + rng() * 30, rng() * Math.PI, rng);
   }
-  oilStain(g, x + w * 0.3, 120 + rng() * 300, 26, 14);
-  oilStain(g, x + w * 0.7, 300 + rng() * 200, 20, 11);
-  manhole(g, x + w * 0.5, 300, 9);
+  oilStain(g, x + w * 0.3, h * 0.2 + rng() * (h * 0.4), 26, 14);
+  oilStain(g, x + w * 0.7, h * 0.5 + rng() * (h * 0.3), 20, 11);
+  manhole(g, x + w * 0.5, h * 0.5, 9);
 }
 
 /** Gravel shoulder strip with pebbles. */
@@ -119,26 +127,28 @@ export function generateEnvironment(scene) {
   const makeTexture = textureFactory(scene);
 
   // =========================================================================
-  // ROAD_SEGMENT (800x600) — menu road. Vertical band: gravel shoulders
-  // x 0..200 / 600..800, asphalt x 200..600, white edge lines at
-  // x 198..202 / 598..602. Center dashes are drawn by MenuScene, NOT here.
-  // Tiles seamlessly in Y (detail inside y 20..580).
+  // ROAD_SEGMENT (260x600) — menu road. 600px tall so the feature repeat
+  // period (manhole/oil/cracks/speckle) is ~screen height instead of 64px,
+  // killing the horizontal banding from stacked-tile repetition. 1:1 with
+  // the menu's 260px display width (no horizontal compression). Gravel
+  // shoulders x 0..65 / 195..260, asphalt x 65..195, white edge lines at
+  // x 63..67 / 193..197. Center dashes drawn by MenuScene.
   // =========================================================================
-  makeTexture('road_segment', 800, 600, (g) => {
-    gravel(g, 0, 0, 200, 600, 101);
-    gravel(g, 600, 0, 200, 600, 202);
-    asphalt(g, 200, 0, 400, 600, 303, [100, 200, 300]);
-    // Edge lines (full height — constant in Y, tiles seamlessly)
+  makeTexture('road_segment', 260, 600, (g) => {
+    gravel(g, 0, 0, 65, 600, 101);
+    gravel(g, 195, 0, 65, 600, 202);
+    asphalt(g, 65, 0, 130, 600, 303, [22, 65, 108]);
+    // Edge lines (full height — constant in Y)
     g.fillStyle(0xe8e6e0, 0.75);
-    g.fillRect(198, 0, 4, 600);
-    g.fillRect(598, 0, 4, 600);
+    g.fillRect(63, 0, 4, 600);
+    g.fillRect(193, 0, 4, 600);
     // Worn nicks in the edge lines
     const rng = makeRng(404);
     for (let i = 0; i < 10; i++) {
-      const yy = 30 + rng() * 540;
+      const yy = rng() * 600;
       g.fillStyle(0x2a2e34, 0.8);
-      g.fillRect(197, yy, 6, 3 + rng() * 6);
-      g.fillRect(597, yy + 40, 6, 3 + rng() * 6);
+      g.fillRect(62, yy, 6, 3 + rng() * 6);
+      g.fillRect(192, yy, 6, 3 + rng() * 6);
     }
   });
 
